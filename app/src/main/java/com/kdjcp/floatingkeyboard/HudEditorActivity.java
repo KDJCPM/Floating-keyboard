@@ -60,7 +60,7 @@ public final class HudEditorActivity extends android.app.Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        configureFullscreen();
+        configureWindowFlags();
         layout = HudRepository.loadLayout(this).copy();
         if (savedInstanceState != null) {
             String restored = savedInstanceState.getString("editor_layout");
@@ -77,22 +77,34 @@ public final class HudEditorActivity extends android.app.Activity {
         savedSnapshot = dirty ? "" : layout.toJson().toString();
         setContentView(buildUi());
         rebuildCanvas();
+        hideSystemBars();
         sendVisibility(false);
     }
 
-    private void configureFullscreen() {
+    /**
+     * Window flags are safe before the decor view exists. WindowInsetsController
+     * is not: on some Android versions PhoneWindow.getInsetsController() NPEs
+     * until setContentView() has created the DecorView. Therefore the inset
+     * work is deferred to hideSystemBars() below.
+     */
+    private void configureWindowFlags() {
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
                 WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().setStatusBarColor(Color.BLACK);
         getWindow().setNavigationBarColor(Color.BLACK);
+    }
+
+    private void hideSystemBars() {
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
-            WindowInsetsController controller = getWindow().getInsetsController();
-            if (controller != null) {
-                controller.hide(WindowInsets.Type.systemBars());
-                controller.setSystemBarsBehavior(
-                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            }
+            getWindow().getDecorView().post(() -> {
+                WindowInsetsController controller = getWindow().getInsetsController();
+                if (controller != null) {
+                    controller.hide(WindowInsets.Type.systemBars());
+                    controller.setSystemBarsBehavior(
+                            WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                }
+            });
         } else {
             getWindow().getDecorView().setSystemUiVisibility(
                     View.SYSTEM_UI_FLAG_FULLSCREEN
