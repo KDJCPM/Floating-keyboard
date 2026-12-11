@@ -50,11 +50,7 @@ jobs:
             sleep 6
             adb shell pidof com.kdjcp.floatingkeyboard || true
             adb logcat -d > logcat.txt
-            if grep -qE "FATAL EXCEPTION|AndroidRuntime: Process: com.kdjcp" logcat.txt; then
-              echo "CRASH FOUND"
-              grep -A 60 -E "FATAL EXCEPTION|AndroidRuntime" logcat.txt
-              exit 1
-            fi
+            if grep -qE "FATAL EXCEPTION|AndroidRuntime: Process: com.kdjcp" logcat.txt; then echo "CRASH FOUND"; grep -A 60 -E "FATAL EXCEPTION|AndroidRuntime" logcat.txt; exit 1; fi
             echo "NO JAVA CRASH"
 
       - name: Upload logcat
