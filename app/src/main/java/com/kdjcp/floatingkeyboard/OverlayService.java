@@ -1,0 +1,468 @@
+package com.kdjcp.floatingkeyboard;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.ServiceInfo;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.os.Build;
+import android.os.IBinder;
+import android.provider.Settings;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.WindowManager;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Foreground overlay host. One full-screen non-touchable stage plus one small
+ * touchable window per control keeps empty HUD areas touch-through, so the
+ * phone remains usable underneath the floating keyboard.
+ */
+public final class OverlayService extends Service {
+    public static volatile boolean running = false;
+    public static final String ACTION_STOP = "com.kdjcp.floatingkeyboard.STOP";
+    public static final String ACTION_REFRESH = "com.kdjcp.floatingkeyboard.REFRESH";
+    public static final String EXTRA_TRANSFER_MODE = "transfer_mode";
+    public static final String TRANSFER_EXPORT = "export";
+    public static final String TRANSFER_IMPORT = "import";
+
+    private static final String CHANNEL_ID = "floating_keyboard_hud";
+    private static final int NOTIFICATION_ID = 1001;
+
+    private WindowManager windowManager;
+    private final List<View> attachedViews = new ArrayList<>();
+    private View stageView;
+    private View ballView;
+    private HudSettingsDialog settingsDialog;
+    private boolean suppressed;
+
+    private final BroadcastReceiver receiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null || intent.getAction() == null) {
+                return;
+            }
+            if (HudRepository.ACTION_LAYOUT_CHANGED.equals(intent.getAction())) {
+                if (!suppressed) {
+                    showAll();
+                }
+            } else if (HudRepository.ACTION_UI_VISIBILITY.equals(intent.getAction())) {
+                setSuppressed(!intent.getBooleanExtra(HudRepository.EXTRA_VISIBLE, true));
+            }
+        }
+    };
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        running = true;
+        windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        createNotificationChannel();
+        startForegroundSafely();
+        registerOverlayReceiver();
+        RootInput.get(this).ensureStarted();
+        showAll();
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (intent != null && ACTION_REFRESH.equals(intent.getAction())) {
+            showAll();
+            return START_STICKY;
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, "需要悬浮窗权限才能显示浮动键盘", Toast.LENGTH_LONG).show();
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        showAll();
+        return START_STICKY;
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
+                    getString(R.string.notification_channel), NotificationManager.IMPORTANCE_LOW);
+            channel.setDescription("保持浮动 HUD 在后台运行");
+            channel.setShowBadge(false);
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) {
+                manager.createNotificationChannel(channel);
+            }
+        }
+    }
+
+    private void startForegroundSafely() {
+        Intent openIntent = new Intent(this, MainActivity.class);
+        PendingIntent contentIntent = PendingIntent.getActivity(this, 10, openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Intent stopIntent = new Intent(this, OverlayService.class).setAction(ACTION_STOP);
+        PendingIntent stopPending = PendingIntent.getService(this, 11, stopIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(this, CHANNEL_ID)
+                : new Notification.Builder(this);
+        Notification notification = builder
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(getString(R.string.notification_title))
+                .setContentText(getString(R.string.notification_text))
+                .setContentIntent(contentIntent)
+                .setOngoing(true)
+                .setShowWhen(false)
+                .addAction(0, "停止", stopPending)
+                .build();
+
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIFICATION_ID, notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        } else {
+            startForeground(NOTIFICATION_ID, notification);
+        }
+    }
+
+    private void registerOverlayReceiver() {
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(HudRepository.ACTION_LAYOUT_CHANGED);
+        filter.addAction(HudRepository.ACTION_UI_VISIBILITY);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(receiver, filter);
+        }
+    }
+
+    private void setSuppressed(boolean value) {
+        if (suppressed == value) {
+            return;
+        }
+        suppressed = value;
+        if (suppressed) {
+            removeAllWindows();
+        } else {
+            showAll();
+        }
+    }
+
+    private void showAll() {
+        if (suppressed || windowManager == null || !Settings.canDrawOverlays(this)) {
+            return;
+        }
+        removeAllWindows();
+        addStageWindow();
+        HudLayout layout = HudRepository.loadLayout(this);
+        for (HudButton button : layout.buttons) {
+            addButtonWindow(button);
+        }
+        addSettingsBall();
+    }
+
+    private void addStageWindow() {
+        stageView = new View(this);
+        stageView.setBackgroundColor(Color.TRANSPARENT);
+        WindowManager.LayoutParams params = baseParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT);
+        params.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
+        params.setTitle("FloatingKeyboardStage");
+        try {
+            windowManager.addView(stageView, params);
+            attachedViews.add(stageView);
+        } catch (Exception exception) {
+            stageView = null;
+        }
+    }
+
+    private void addButtonWindow(HudButton model) {
+        final HudControlView view = new HudControlView(this, model);
+        int width = Ui.dp(this, model.widthDp);
+        int height = Ui.dp(this, model.heightDp);
+        WindowManager.LayoutParams params = baseParams(width, height);
+        params.x = Math.round(model.posXPercent * Ui.screenWidth(this) - width / 2f);
+        params.y = Math.round(model.posYPercent * Ui.screenHeight(this) - height / 2f);
+        clampToScreen(params, width, height);
+        params.setTitle("FloatingKey:" + model.label);
+
+        final boolean[] sentDown = {false};
+        final boolean[] canceled = {false};
+        view.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    canceled[0] = false;
+                    view.setPressedState(true);
+                    if (model.hapticEnabled) {
+                        view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                    }
+                    if (model.action != null && (HudAction.TYPE_KEY.equals(model.action.type)
+                            || HudAction.TYPE_COMBO.equals(model.action.type))) {
+                        RootInput.get(this).injectCombo(model.action.pressCodes(), true);
+                        sentDown[0] = true;
+                    }
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    float x = event.getRawX();
+                    float y = event.getRawY();
+                    int[] location = new int[2];
+                    view.getLocationOnScreen(location);
+                    boolean inside = x >= location[0] - Ui.dp(this, 16)
+                            && x <= location[0] + view.getWidth() + Ui.dp(this, 16)
+                            && y >= location[1] - Ui.dp(this, 16)
+                            && y <= location[1] + view.getHeight() + Ui.dp(this, 16);
+                    if (!inside) {
+                        canceled[0] = true;
+                        view.setPressedState(false);
+                        releaseKey(model, sentDown);
+                    }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    view.setPressedState(false);
+                    releaseKey(model, sentDown);
+                    if (!canceled[0] && model.action != null
+                            && HudAction.TYPE_COMMAND.equals(model.action.type)) {
+                        RootInput.get(this).runRootCommand(model.action.command);
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    canceled[0] = true;
+                    view.setPressedState(false);
+                    releaseKey(model, sentDown);
+                    return true;
+                default:
+                    return false;
+            }
+        });
+
+        try {
+            windowManager.addView(view, params);
+            attachedViews.add(view);
+        } catch (Exception exception) {
+            Toast.makeText(this, "无法添加控件 " + model.label, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void releaseKey(HudButton model, boolean[] sentDown) {
+        if (!sentDown[0] || model.action == null) {
+            return;
+        }
+        sentDown[0] = false;
+        if (HudAction.TYPE_KEY.equals(model.action.type)
+                || HudAction.TYPE_COMBO.equals(model.action.type)) {
+            RootInput.get(this).injectCombo(model.action.pressCodes(), false);
+        }
+    }
+
+    private void addSettingsBall() {
+        final FloatingBallView ball = new FloatingBallView(this);
+        int size = Ui.dp(this, 58);
+        WindowManager.LayoutParams params = baseParams(size, size);
+        params.x = Math.round(HudRepository.getBallX(this) * Ui.screenWidth(this) - size / 2f);
+        params.y = Math.round(HudRepository.getBallY(this) * Ui.screenHeight(this) - size / 2f);
+        clampToScreen(params, size, size);
+        params.setTitle("FloatingKeyboardSettings");
+
+        final float[] downRaw = new float[2];
+        final int[] downPos = new int[2];
+        final boolean[] dragging = {false};
+        final int touchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
+
+        ball.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downRaw[0] = event.getRawX();
+                    downRaw[1] = event.getRawY();
+                    downPos[0] = params.x;
+                    downPos[1] = params.y;
+                    dragging[0] = false;
+                    ball.animate().scaleX(0.94f).scaleY(0.94f).setDuration(80).start();
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    float dx = event.getRawX() - downRaw[0];
+                    float dy = event.getRawY() - downRaw[1];
+                    if (!dragging[0] && Math.hypot(dx, dy) > touchSlop) {
+                        dragging[0] = true;
+                        ball.setDragging(true);
+                    }
+                    if (dragging[0]) {
+                        params.x = downPos[0] + Math.round(dx);
+                        params.y = downPos[1] + Math.round(dy);
+                        clampToScreen(params, size, size);
+                        try {
+                            windowManager.updateViewLayout(ball, params);
+                        } catch (Exception ignored) {
+                            // Window was removed while the finger was down.
+                        }
+                    }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    ball.animate().scaleX(1f).scaleY(1f).setDuration(100).start();
+                    ball.setDragging(false);
+                    if (dragging[0]) {
+                        HudRepository.saveBallPosition(this,
+                                (params.x + size / 2f) / Math.max(1f, Ui.screenWidth(this)),
+                                (params.y + size / 2f) / Math.max(1f, Ui.screenHeight(this)));
+                    } else {
+                        openSettingsDialog();
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    ball.animate().scaleX(1f).scaleY(1f).setDuration(100).start();
+                    ball.setDragging(false);
+                    if (dragging[0]) {
+                        HudRepository.saveBallPosition(this,
+                                (params.x + size / 2f) / Math.max(1f, Ui.screenWidth(this)),
+                                (params.y + size / 2f) / Math.max(1f, Ui.screenHeight(this)));
+                    }
+                    return true;
+                default:
+                    return false;
+            }
+        });
+
+        try {
+            windowManager.addView(ball, params);
+            attachedViews.add(ball);
+            ballView = ball;
+        } catch (Exception exception) {
+            ballView = null;
+            Toast.makeText(this, "无法添加设置悬浮球", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void openSettingsDialog() {
+        if (settingsDialog != null && settingsDialog.isShowing()) {
+            return;
+        }
+        settingsDialog = new HudSettingsDialog(this, new HudSettingsDialog.Listener() {
+            @Override
+            public void onEditLayout() {
+                settingsDialog = null;
+                launchScreen(new Intent(OverlayService.this, HudEditorActivity.class));
+            }
+
+            @Override
+            public void onExportLayout() {
+                settingsDialog = null;
+                launchTransfer(TRANSFER_EXPORT);
+            }
+
+            @Override
+            public void onImportLayout() {
+                settingsDialog = null;
+                launchTransfer(TRANSFER_IMPORT);
+            }
+
+            @Override
+            public void onSuChanged(String su) {
+                settingsDialog = null;
+                RootInput.get(OverlayService.this).restart(su);
+            }
+        });
+        settingsDialog.setOnDismiss(() -> settingsDialog = null);
+        settingsDialog.show();
+    }
+
+    private void launchTransfer(String mode) {
+        Intent intent = new Intent(this, TransferActivity.class);
+        intent.putExtra(EXTRA_TRANSFER_MODE, mode);
+        launchScreen(intent);
+    }
+
+    private void launchScreen(Intent intent) {
+        setSuppressed(true);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(intent);
+        } catch (Exception exception) {
+            setSuppressed(false);
+            Toast.makeText(this, "无法打开界面：" + exception.getMessage(),
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private WindowManager.LayoutParams baseParams(int width, int height) {
+        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                width, height,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT);
+        params.gravity = Gravity.TOP | Gravity.START;
+        params.windowAnimations = 0;
+        return params;
+    }
+
+    private void clampToScreen(WindowManager.LayoutParams params, int width, int height) {
+        int screenWidth = Ui.screenWidth(this);
+        int screenHeight = Ui.screenHeight(this);
+        params.x = Math.max(0, Math.min(params.x, Math.max(0, screenWidth - width)));
+        params.y = Math.max(0, Math.min(params.y, Math.max(0, screenHeight - height)));
+    }
+
+    private void removeAllWindows() {
+        if (ballView != null) {
+            safeRemove(ballView);
+            ballView = null;
+        }
+        for (int i = attachedViews.size() - 1; i >= 0; i--) {
+            safeRemove(attachedViews.get(i));
+        }
+        attachedViews.clear();
+        stageView = null;
+    }
+
+    private void safeRemove(View view) {
+        try {
+            windowManager.removeViewImmediate(view);
+        } catch (Exception ignored) {
+            // Already detached by the system.
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (!suppressed) {
+            showAll();
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        try {
+            unregisterReceiver(receiver);
+        } catch (Exception ignored) {
+            // Not registered.
+        }
+        if (settingsDialog != null) {
+            settingsDialog.dismiss();
+            settingsDialog = null;
+        }
+        removeAllWindows();
+        running = false;
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+}

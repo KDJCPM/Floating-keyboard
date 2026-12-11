@@ -1,0 +1,73 @@
+name: Build Floating-keyboard APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK and NDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug and release APKs
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease
+
+      - name: Collect APKs
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Floating-keyboard-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/Floating-keyboard-release.apk
+          sha256sum dist/*.apk > dist/SHA256SUMS.txt
+          ls -lh dist
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Floating-keyboard-APK
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: 浮动键盘 build ${{ github.run_number }}
+          body: |
+            浮动键盘（Floating-keyboard）自动构建。
+
+            - 应用名：浮动键盘
+            - 包名：`com.kdjcp.floatingkeyboard`
+            - 构建提交：`${{ github.sha }}`
+            - Debug APK 可直接安装；Release APK 使用 CI debug key 签名，仅用于测试分发。
+            - 需要悬浮窗权限与 Root（su）。
+
+            安装后授予悬浮窗权限即可看到全屏浮动 HUD，右上角悬浮球打开设置菜单。
+          files: dist/*
+          fail_on_unmatched_files: true

@@ -1,0 +1,305 @@
+package com.kdjcp.floatingkeyboard;
+
+import android.app.Dialog;
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+/** The menu shown after tapping the draggable settings orb. */
+public final class HudSettingsDialog {
+
+    public interface Listener {
+        void onEditLayout();
+
+        void onExportLayout();
+
+        void onImportLayout();
+
+        void onSuChanged(String su);
+    }
+
+    private final Context context;
+    private final Listener listener;
+    private final Dialog dialog;
+    private Runnable onDismiss;
+
+    public HudSettingsDialog(Context context, Listener listener) {
+        this.context = context;
+        this.listener = listener;
+        this.dialog = new Dialog(context, R.style.FloatingDialog);
+        build();
+    }
+
+    private void build() {
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setOnDismissListener(ignored -> {
+            if (onDismiss != null) {
+                onDismiss.run();
+            }
+        });
+        LinearLayout panel = new LinearLayout(context);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18), dp(18), dp(18), dp(16));
+        panel.setBackground(Ui.rounded(context, 22, 0xFA111118, 1, 0x33FFFFFF));
+        panel.setElevation(dp(18));
+
+        LinearLayout header = new LinearLayout(context);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+
+        ImageView icon = new ImageView(context);
+        icon.setImageResource(R.drawable.ic_keyboard);
+        icon.setColorFilter(Ui.ACCENT);
+        icon.setBackground(Ui.rounded(context, 12, 0x1FC7BFFF, 1, 0x33C7BFFF));
+        icon.setPadding(dp(8), dp(8), dp(8), dp(8));
+        header.addView(icon, new LinearLayout.LayoutParams(dp(42), dp(42)));
+
+        LinearLayout titles = new LinearLayout(context);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.setPadding(dp(12), 0, 0, 0);
+        TextView title = Ui.text(context, context.getString(R.string.settings_title),
+                18, Ui.TEXT, true);
+        TextView subtitle = Ui.text(context, context.getString(R.string.settings_subtitle),
+                11, Ui.TEXT_MUTED, false);
+        titles.addView(title);
+        titles.addView(subtitle);
+        header.addView(titles, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+
+        TextView close = Ui.text(context, "×", 22, Ui.TEXT_MUTED, false);
+        close.setGravity(Gravity.CENTER);
+        close.setBackground(Ui.ripple(context, 14, 0x00000000, 0x33FFFFFF, 0, 0));
+        close.setOnClickListener(v -> dialog.dismiss());
+        header.addView(close, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        panel.addView(header);
+
+        View divider = new View(context);
+        divider.setBackgroundColor(0x22FFFFFF);
+        LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        dividerParams.topMargin = dp(16);
+        dividerParams.bottomMargin = dp(7);
+        panel.addView(divider, dividerParams);
+
+        panel.addView(row(R.drawable.ic_edit, context.getString(R.string.menu_edit),
+                "拖动、增删和配置悬浮控件", () -> {
+                    dialog.dismiss();
+                    listener.onEditLayout();
+                }));
+        panel.addView(row(R.drawable.ic_export, context.getString(R.string.menu_export),
+                "保存为 JSON 布局文件", () -> {
+                    dialog.dismiss();
+                    listener.onExportLayout();
+                }));
+        panel.addView(row(R.drawable.ic_import, context.getString(R.string.menu_import),
+                "从 JSON 文件恢复，支持 Anland HUD", () -> {
+                    dialog.dismiss();
+                    listener.onImportLayout();
+                }));
+        panel.addView(row(R.drawable.ic_terminal, context.getString(R.string.menu_su),
+                HudRepository.getSuCommand(context), () -> {
+                    dialog.dismiss();
+                    showSuDialog();
+                }));
+
+        TextView cancel = Ui.text(context, context.getString(R.string.cancel), 13,
+                Ui.TEXT_MUTED, true);
+        cancel.setGravity(Gravity.CENTER);
+        cancel.setPadding(0, dp(12), 0, dp(12));
+        cancel.setBackground(Ui.ripple(context, 12, 0x0FFFFFFF, 0x22FFFFFF, 1, 0x1FFFFFFF));
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        LinearLayout.LayoutParams cancelParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(46));
+        cancelParams.topMargin = dp(10);
+        panel.addView(cancel, cancelParams);
+
+        TextView footer = Ui.text(context, "v1.0 · /dev/input/event0-8 · Anland HUD",
+                10, 0xFF6F6B7A, false);
+        footer.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams footerParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        footerParams.topMargin = dp(10);
+        panel.addView(footer, footerParams);
+
+        dialog.setContentView(panel);
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.setGravity(Gravity.CENTER);
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            window.setDimAmount(0.56f);
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+    }
+
+    private View row(int iconRes, String title, String subtitle, Runnable onClick) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(10), dp(9), dp(10), dp(9));
+        row.setBackground(Ui.ripple(context, 12, 0x0AFFFFFF, 0x26C7BFFF, 0, 0));
+        row.setClickable(true);
+        row.setFocusable(true);
+
+        ImageView icon = new ImageView(context);
+        icon.setImageResource(iconRes);
+        icon.setColorFilter(Ui.ACCENT);
+        row.addView(icon, new LinearLayout.LayoutParams(dp(22), dp(22)));
+
+        LinearLayout labels = new LinearLayout(context);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        labels.setPadding(dp(12), 0, dp(8), 0);
+        TextView titleView = Ui.text(context, title, 14, Ui.TEXT, true);
+        TextView subtitleView = Ui.text(context, subtitle, 10, Ui.TEXT_MUTED, false);
+        subtitleView.setSingleLine(true);
+        subtitleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        labels.addView(titleView);
+        labels.addView(subtitleView);
+        row.addView(labels, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+
+        TextView chevron = Ui.text(context, "›", 22, 0xFF777384, false);
+        chevron.setGravity(Gravity.CENTER);
+        row.addView(chevron, new LinearLayout.LayoutParams(dp(20), dp(36)));
+
+        row.setOnClickListener(v -> onClick.run());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = dp(2);
+        row.setLayoutParams(params);
+        return row;
+    }
+
+    private void showSuDialog() {
+        Dialog suDialog = new Dialog(context, R.style.FloatingDialog);
+        suDialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        LinearLayout panel = new LinearLayout(context);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(20), dp(20), dp(20), dp(16));
+        panel.setBackground(Ui.rounded(context, 20, 0xFA111118, 1, 0x33FFFFFF));
+
+        TextView title = Ui.text(context, "自定义 su", 18, Ui.TEXT, true);
+        panel.addView(title);
+
+        TextView hint = Ui.text(context,
+                "填写启动 root shell 的命令或绝对路径。默认是 su；Magisk / KernelSU 也可填写 su 或 /system/xbin/su。",
+                11, Ui.TEXT_MUTED, false);
+        hint.setLineSpacing(dp(2), 1f);
+        LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        hintParams.topMargin = dp(5);
+        panel.addView(hint, hintParams);
+
+        EditText input = new EditText(context);
+        input.setText(HudRepository.getSuCommand(context));
+        input.setHint("su");
+        input.setSingleLine(true);
+        input.setTextSize(14);
+        input.setTextColor(Ui.TEXT);
+        input.setHintTextColor(0xFF6F6B7A);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        input.setPadding(dp(12), dp(10), dp(12), dp(10));
+        input.setBackground(Ui.rounded(context, 10, Ui.SURFACE_HIGH, 1, 0x33FFFFFF));
+        LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
+        inputParams.topMargin = dp(14);
+        panel.addView(input, inputParams);
+
+        LinearLayout actions = new LinearLayout(context);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.END);
+        LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        actionsParams.topMargin = dp(16);
+
+        TextView cancel = Ui.text(context, "取消", 13, Ui.TEXT_MUTED, true);
+        cancel.setGravity(Gravity.CENTER);
+        cancel.setPadding(dp(16), dp(10), dp(16), dp(10));
+        cancel.setBackground(Ui.ripple(context, 10, 0x00000000, 0x26FFFFFF, 0, 0));
+        cancel.setOnClickListener(v -> suDialog.dismiss());
+        actions.addView(cancel);
+
+        TextView save = Ui.text(context, "保存并重连", 13, 0xFF14141A, true);
+        save.setGravity(Gravity.CENTER);
+        save.setPadding(dp(16), dp(10), dp(16), dp(10));
+        save.setBackground(Ui.ripple(context, 10, Ui.ACCENT, 0x55FFFFFF, 0, 0));
+        LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        saveParams.leftMargin = dp(8);
+        actions.addView(save, saveParams);
+        panel.addView(actions, actionsParams);
+
+        save.setOnClickListener(v -> {
+            String value = input.getText().toString().trim();
+            if (value.isEmpty()) {
+                value = "su";
+            }
+            if (value.contains("\n") || value.contains("\r")) {
+                Toast.makeText(context, "su 命令不能包含换行", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            HudRepository.setSuCommand(context, value);
+            suDialog.dismiss();
+            listener.onSuChanged(value);
+            Toast.makeText(context, "已保存 su，正在重新连接 Root", Toast.LENGTH_SHORT).show();
+        });
+
+        suDialog.setContentView(panel);
+        Window window = suDialog.getWindow();
+        if (window != null) {
+            window.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.setGravity(Gravity.CENTER);
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            window.setDimAmount(0.65f);
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+                    | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+        suDialog.show();
+        Window shown = suDialog.getWindow();
+        if (shown != null) {
+            shown.setLayout(Math.min(dp(340), Ui.screenWidth(context) - dp(32)),
+                    WindowManager.LayoutParams.WRAP_CONTENT);
+        }
+        input.requestFocus();
+    }
+
+    public void show() {
+        dialog.show();
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setLayout(Math.min(dp(340), Ui.screenWidth(context) - dp(32)),
+                    WindowManager.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
+    public void setOnDismiss(Runnable callback) {
+        this.onDismiss = callback;
+    }
+
+    public boolean isShowing() {
+        return dialog.isShowing();
+    }
+
+    public void dismiss() {
+        dialog.dismiss();
+    }
+
+    private int dp(int value) {
+        return Ui.dp(context, value);
+    }
+}

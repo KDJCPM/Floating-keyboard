@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">浮动键盘</string>
+    <string name="notification_channel">浮动键盘 HUD</string>
+    <string name="notification_title">浮动键盘正在运行</string>
+    <string name="notification_text">点按悬浮球打开 HUD 菜单</string>
+    <string name="settings_title">浮动键盘</string>
+    <string name="settings_subtitle">HUD 控制中心</string>
+    <string name="menu_edit">编辑浮动控件布局</string>
+    <string name="menu_export">导出HUD布局</string>
+    <string name="menu_import">导入HUD布局</string>
+    <string name="menu_su">自定义su</string>
+    <string name="cancel">取消</string>
+</resources>
