@@ -75,6 +75,9 @@ public final class AnlandHudLive {
         hidden = HudProfileStore.isHudHidden(context);
         HudLayout layout = HudProfileStore.getActiveLayout(context);
         for (HudButton button : layout.floatingButtons) {
+            if (button.isProjectionOnlyAction()) {
+                continue;
+            }
             if (hidden && !button.canToggleHudVisibility()) {
                 continue;
             }
