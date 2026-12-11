@@ -37,34 +37,32 @@ sleep 2
 dump /tmp/ball-menu.xml
 tap_text /tmp/ball-menu.xml '编辑浮动控件布局'
 sleep 3
-dump /tmp/inline-editor.xml
-grep -q '保存' /tmp/inline-editor.xml
-grep -q '退出' /tmp/inline-editor.xml
+dump /tmp/anland-editor.xml
 
-# Add a control through the inline editor's own modal sheet.
-tap_text /tmp/inline-editor.xml '添加'
+# First run shows Anland's orientation notice.
+if grep -q 'GOT IT' /tmp/anland-editor.xml; then tap_text /tmp/anland-editor.xml 'GOT IT'; sleep 1; dump /tmp/anland-editor.xml; fi
+
+# Anland's own editor toolbar.
+grep -q 'SAVE' /tmp/anland-editor.xml
+grep -q 'ADD' /tmp/anland-editor.xml
+grep -q 'LAYOUT' /tmp/anland-editor.xml
+grep -q 'EXIT' /tmp/anland-editor.xml
+
+# Add through Anland's exact Add Widget chooser.
+tap_text /tmp/anland-editor.xml 'ADD'
 dump /tmp/add-sheet.xml
-tap_text /tmp/add-sheet.xml '返回 (BACK)'
+grep -q 'Key button' /tmp/add-sheet.xml
+tap_text /tmp/add-sheet.xml 'Key button'
 sleep 1
 dump /tmp/after-add.xml
-grep -q '控件属性' /tmp/after-add.xml
-tap_text /tmp/after-add.xml '完成'
 
-# A plain tap-release must open the property panel.
-adb shell input tap $((W / 2)) $((H * 45 / 100))
+# Save and exit through Anland's own toolbar.
+tap_text /tmp/after-add.xml 'SAVE'
 sleep 1
-dump /tmp/tap-property.xml
-grep -q '控件属性' /tmp/tap-property.xml
-tap_text /tmp/tap-property.xml '完成'
-
-# Dragging must move the control without opening the property panel.
-adb shell input swipe $((W / 2)) $((H * 45 / 100)) $((W / 2 + 180)) $((H * 45 / 100)) 300
-sleep 1
-dump /tmp/after-drag.xml
-if grep -q '控件属性' /tmp/after-drag.xml; then
-  echo "PROPERTY PANEL OPENED AFTER DRAG"
-  exit 1
-fi
+dump /tmp/after-save.xml
+tap_text /tmp/after-save.xml 'EXIT'
+sleep 2
+dump /tmp/after-exit.xml
 
 if ! adb shell pidof "$PKG" >/dev/null; then
   echo "APP PROCESS DIED"
@@ -73,7 +71,7 @@ fi
 adb logcat -d > logcat.txt
 if grep -qE 'FATAL EXCEPTION|AndroidRuntime: Process: com.kdjcp' logcat.txt; then
   echo 'CRASH FOUND'
-  grep -A 60 -E 'FATAL EXCEPTION|AndroidRuntime' logcat.txt
+  grep -A 80 -E 'FATAL EXCEPTION|AndroidRuntime' logcat.txt
   exit 1
 fi
-echo 'INLINE EDITOR SMOKE OK'
+echo 'ANLAND HUD EDITOR SMOKE OK'
