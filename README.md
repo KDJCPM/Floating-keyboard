@@ -177,7 +177,7 @@ app/src/main/cpp/fkinject.c     root EV_KEY / EV_REL 注入 helper
 | `SYSTEM_ALERT_WINDOW` | 显示悬浮控件与菜单 |
 | `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` | 保持 HUD 在后台运行 |
 | `POST_NOTIFICATIONS` | 显示前台服务通知（可选） |
-| Root (`su`) | 写入 `/dev/input/event0-8`，不通过普通 Android 权限申请 |
+| Root (`su`) | 创建 uinput 虚拟 HID 键鼠；失败时回退写 `/dev/input/event0-8` |
 
 App 不申请网络权限，不上传布局或输入数据。
 
