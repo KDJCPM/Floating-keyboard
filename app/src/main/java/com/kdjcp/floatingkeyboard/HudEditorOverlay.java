@@ -48,8 +48,8 @@ public final class HudEditorOverlay {
     private final Context context;
     private final WindowManager windowManager;
     private final Listener listener;
-    private final FrameLayout root;
-    private FrameLayout canvas;
+    private final EditorRoot root;
+    private EditorCanvas canvas;
     private LinearLayout toolbar;
     private LinearLayout inspector;
     private EditText labelInput;
@@ -79,22 +79,11 @@ public final class HudEditorOverlay {
         this.windowManager = windowManager;
         this.listener = listener;
         this.layout = HudRepository.loadLayout(context).copy();
-        this.root = new FrameLayout(context);
+        this.root = new EditorRoot(context);
         this.root.setBackgroundColor(0xB308080C);
         this.root.setFocusableInTouchMode(true);
         this.root.setClickable(true);
         buildUi();
-        this.root.setOnKeyListener((v, keyCode, event) -> {
-            if (keyCode == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP) {
-                if (modal != null) {
-                    closeModal();
-                } else {
-                    requestExit();
-                }
-                return true;
-            }
-            return false;
-        });
     }
 
     public void show() {
@@ -928,6 +917,27 @@ public final class HudEditorOverlay {
                 default:
                     return false;
             }
+        }
+    }
+
+    private final class EditorRoot extends FrameLayout {
+        EditorRoot(Context context) {
+            super(context);
+        }
+
+        @Override
+        public boolean dispatchKeyEvent(KeyEvent event) {
+            if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                if (event.getAction() == KeyEvent.ACTION_UP) {
+                    if (modal != null) {
+                        closeModal();
+                    } else {
+                        requestExit();
+                    }
+                }
+                return true;
+            }
+            return super.dispatchKeyEvent(event);
         }
     }
 
