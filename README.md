@@ -1,6 +1,6 @@
 # 浮动键盘 · Floating-keyboard
 
-一个受 [SuperTurtleDev/anland](https://github.com/SuperTurtleDev/anland) `legacy` 分支的**浮动控件布局（HUD）**启发的 Android 悬浮控件应用。
+一个把 [SuperTurtleDev/anland](https://github.com/SuperTurtleDev/anland) `legacy` 分支的**浮动控件布局（HUD）与编辑器**直接移植进 Android 应用的独立 Root 悬浮控件项目。
 
 - 应用名：**浮动键盘**
 - 包名：`com.kdjcp.floatingkeyboard`
@@ -15,15 +15,41 @@
 
 ## 功能
 
-### 全屏浮动 HUD
+本版本把 **SuperTurtleDev/anland legacy 的浮动 HUD 子系统**移植进了独立应用，而不是重画一套相似 UI：
 
-打开应用并授予「显示在其他应用上层」权限后，自动启动前台悬浮窗服务：
+- HUD 控件绘制、触摸手势、吸附、属性检查器、按键选择器、组合键构建器、编辑器工具栏均直接使用 Anland 的源码逻辑。
+- 编辑器与 Anland 外观一致：`SAVE / ADD / SNAP / LAYOUT / EXIT`、黑色网格画布、磁吸辅助线、四角缩放锚点、快捷操作胶囊、属性面板。
+- 支持全部 HUD 控件类型：
+  - 标准按键（点击、上滑弹出、长按、按住连发、松手发送）
+  - Super 手势区域（四方向滑动）
+  - TrackPoint 指点杆（鼠标 / 滚动模式、死区、灵敏度）
+  - Steam Deck 风格触摸板（单指、双指、右键、拖拽）
+  - 滚动条（横向 / 纵向）
+  - 方向键滑十字
+  - 聚合容器（把多个按键装进一个可整体拖动/复制的 Group）
+- 控件属性支持：标签、矢量图标、宽度、高度、圆角、8 种 Zalith 圆角形状、透明度、背景色、文字色、边框、文字对齐、触觉反馈、主动作、上滑动作、长按动作、方向动作、组合键、Shell 命令。
+- 三套布局槽、横屏/竖屏独立布局，以及 Anland 内置预设：
+  - 默认竖屏快捷键布局
+  - Steam Deck 横屏布局
+  - 桌面 / 办公预设（TrackPoint、快捷键、剪贴板、窗口操作）
+  - 内置 Layout 2 桌面快捷布局
+  - 空白布局 3
+- 编辑器 `LAYOUT` 菜单中的切换布局、复制另一方向布局、加载预设、清空画布功能全部可用。
+- 实时 HUD 采用“每个顶层控件一个独立小悬浮窗”的方式运行 Anland 原始控件 View：
+  - 空白区域不阻挡底层应用触摸
+  - 控件视觉、尺寸、透明度和交互与 Anland 相同
+  - 每个控件窗口独立承载触摸，从而支持触摸板、滚动条、方向键、手势区等多点操作
+- 设置悬浮球与菜单继续保留：
+  - 可拖动、20%–150% 缩放、位置和大小记忆
+  - 菜单：编辑浮动控件布局 / 导出HUD布局 / 导入HUD布局 / 自定义su / 取消
+- 点击「编辑浮动控件布局」不跳转 Activity：直接在当前画面打开 Anland 编辑器全屏 Overlay，背景半透明且不可触控。
+- 完整 profile 导入 / 导出，兼容 Anland 的 `hud_layout_profile_v2` 格式；也兼容旧版单布局 JSON 和本应用早期导出的 `buttons` 格式。
 
-- 全屏坐标画布，控件按屏幕百分比定位，旋转屏幕后自动重排。
-- 画布空白区域**不拦截触摸**，底下的应用照常使用。
-- 每个控件是独立的小悬浮窗，因此不需要辅助功能服务，也不会整屏挡住手机。
-- 右上角有可拖动的**设置悬浮球**（默认位置，可任意拖动并记忆，大小支持 20%–150%）。
-- 悬浮球位置按百分比保存，横竖屏都能保持大致位置。
+### 与原版 Anland 的差异
+
+- Anland 的 Linux 桌面投影、外部显示器层、定制虚拟键盘/键盘翼设置不属于“浮动控件”本身，本应用未打包这些桌面/键盘子系统。
+- 作为独立 Root 应用，HUD 的系统动作（按键、组合键、文本、鼠标按钮、滚动、设置、布局切换）通过 `/dev/input` 注入或 root shell 实现；不连接 Anland daemon。
+- 由于手机通常没有真实鼠标设备，TrackPoint / 触摸板产生的 `EV_REL` 事件在部分机型上可能不会移动系统指针；按键与点击事件仍会按 evdev 写入。
 
 ### 设置悬浮球菜单
 
@@ -39,58 +65,32 @@
 
 ### 布局编辑
 
-「编辑浮动控件布局」打开全屏黑色/网格画布：
+「编辑浮动控件布局」直接在当前画面打开 Anland 原生编辑器 Overlay（背景半透明且不可操作）：
 
-- 拖动控件移动，实时保存到内存，点击保存后写入 SharedPreferences。
-- 只有**点击后松手**才打开属性面板；拖动或拖动后松手不会打开属性面板。
-- 在悬浮球弹窗点击「编辑浮动控件布局」会开启**原地半透明编辑层**：不跳转 Activity，背景应用不可触摸。
-- 点击控件松手打开底部属性面板：
-  - 修改标签
-  - 选择 evdev 按键动作（返回、主页、最近、音量、方向键、字母数字、F1-F12 等）
-  - 自定义 **root Shell 命令**
-  - 调整宽度 / 高度
-  - 悬浮球大小 20%–150%（主页与悬浮球菜单均可调）
-  - 复制、删除
-- 顶部工具栏：**保存 / 添加 / 布局 / 退出**。
-- 布局菜单：恢复默认快捷键布局、清空画布。
-- 有未保存更改时退出会询问：保存并退出 / 放弃 / 取消。
-- 布局保存后悬浮窗立即刷新，无需重启。
+- 顶部工具栏完全使用 Anland 编辑器：`SAVE / ADD / SNAP / LAYOUT / EXIT`。
+- 拖动控件移动，实时显示磁吸辅助线；四角锚点可调整尺寸。
+- 点击控件只选中；控件下方会出现 Anland 的快捷操作胶囊：
+  - `CUSTOM`：打开 Anland 属性检查器
+  - `COPY`：复制控件
+  - `DEL`：删除控件
+- 属性检查器包含 Anland 的完整属性：标签、矢量图标、文字对齐、宽高、圆角、8 种圆角形状、透明度、背景色、边框、文字色、触觉反馈、动作绑定、上滑动作、长按动作、方向动作、TrackPoint/触摸板参数。
+- 动作选择器包含 `KEYS / MODS & SYS / COMBO` 三个分类、搜索、多键组合构建器和全部系统动作。
+- `ADD` 弹出与 Anland 相同的控件类型选择卡：
+  - Key button
+  - D-Pad
+  - Touchpad
+  - Slider / Scrollbar
+  - Gesture
+  - Group
+- `LAYOUT` 菜单包含三套布局槽切换、横竖屏布局复制、桌面/办公预设、竖屏快捷键预设、清空画布。
+- 退出时按 Anland 原逻辑提示保存并退出 / 放弃 / 取消。
+- 编辑器保存后，实时 HUD 在退出编辑器时自动重建。
 
 ### 导入 / 导出
 
-- 导出：通过系统文件选择器保存 `floating-keyboard-hud.json`。
-- 导入：支持本应用 JSON，也兼容 **Anland legacy** 导出的 HUD 布局 JSON。
-  - Anland 的 `format: anland-hud-layout` / `layout.portrait.floating_buttons` 会被解析。
-  - 优先导入当前屏幕方向对应的方向布局。
-  - 兼容 `key`、`combo`、`system` 动作；`system` 中的设置、输入法等会转换为 root 命令或可用的按键动作。
-
-本应用导出的格式：
-
-```json
-{
-  "format": "floating-keyboard-hud",
-  "version": 1,
-  "app": "浮动键盘",
-  "saved_at": 1760000000000,
-  "buttons": [
-    {
-      "id": "uuid",
-      "widget_type": "button",
-      "label": "返回",
-      "pos_x_pct": 0.075,
-      "pos_y_pct": 0.885,
-      "width_dp": 58,
-      "height_dp": 46,
-      "corner_radius_dp": 14,
-      "bg_color": -434366428,
-      "text_color": -1,
-      "active_color": -3670017,
-      "haptic_enabled": true,
-      "action": { "type": "key", "code": 158 }
-    }
-  ]
-}
-```
+- 导出：通过系统文件选择器保存完整的 Anland HUD profile（`anland-hud-profile.json`），包含三套布局槽及横竖屏、键盘层和投影层数据。
+- 导入：支持完整 profile、Anland 单布局 JSON、本应用旧版 `buttons` JSON。
+- 导入后悬浮 HUD 自动刷新，编辑器读取同一份 profile。
 
 ### 自定义 su
 
@@ -113,9 +113,10 @@ App 通过配置的 su 启动一个极小的 root 原生进程 `libfkinject.so`�
 
 - 这个 helper 由 CMake 构建为 **PIE 可执行文件**，命名为 `libfkinject.so`，由 Android 打包器解压到 `nativeLibraryDir`，从而可以被 `su -c` 直接执行（与 Anland 的 `libfdhelper.so` 做法一致）。
 - 每个按键动作会向 `/dev/input/event0` 至 `/dev/input/event8` **全部写入**；内核会忽略设备不支持的键值，因此不需要在应用里猜测触摸屏/键盘节点。
+- 鼠标/触摸板动作写入 `EV_REL`（移动、滚轮、横向滚轮），鼠标按键使用 `EV_KEY`。
 - 如果原生 helper 无法执行，会自动回退到 `su -c` + Android `sendevent` 循环，仍然直接写这 9 个 event 节点。
 - 组合键支持按下顺序和反序释放。
-- 自定义 Shell 动作同样在 root helper 内执行。
+- 文本动作通过 root `input text` 发送；自定义 Shell 动作在 root helper 内执行。
 
 > **注意**：直接写 evdev 的按键是否能被系统消费，取决于具体设备内核的输入能力与 key layout。例如没有键盘能力的触摸屏会忽略字母键；这是 Linux 输入子系统的限制。应用的返回、主页、音量、方向等默认动作在大多数手机上可用。请只在你自己拥有或获授权调试的设备上使用 Root 功能。
 
@@ -153,20 +154,17 @@ App 通过配置的 su 启动一个极小的 root 原生进程 `libfkinject.so`�
 
 ```
 app/src/main/java/com/kdjcp/floatingkeyboard/
-  MainActivity.java          启动页、权限、状态
-  OverlayService.java        全屏 HUD 窗口与悬浮球
-  HudSettingsDialog.java     悬浮球菜单、自定义 su
-  HudEditorActivity.java     全屏布局编辑器
-  TransferActivity.java      SAF 导入/导出
-  HudLayout.java             布局模型与 Anland 兼容导入
-  HudButton.java             控件模型
-  HudAction.java             按键/组合键/命令
-  KeyCatalog.java            evdev 按键表
-  RootInput.java             su 会话、原生 helper、sendevent 回退
-  HudControlView.java        控件绘制
-  FloatingBallView.java      悬浮球绘制
-  Ui.java                    无依赖 UI 工具
-app/src/main/cpp/fkinject.c  root 注入 helper
+  MainActivity.java             启动页、权限、状态、悬浮球大小
+  OverlayService.java           前台服务、全屏舞台、悬浮球、实时 HUD 生命周期
+  HudSettingsDialog.java        悬浮球菜单、自定义 su、悬浮球大小
+  AnlandHudLive.java            用 Anland 原始控件 View 构建逐控件悬浮窗
+  AnlandHudEditorOverlay.java   以 Overlay 承载 Anland 原生编辑器
+  AnlandHudHost.java            Anland HudHost 到 root evdev 的桥
+  RootInput.java                su 会话、原生 helper、sendevent 回退
+  TransferActivity.java         Anland profile 导入/导出
+  hud/                          Anland legacy HUD 子系统源码移植
+  theme/M3.java                 Anland M3 Purist 设计系统
+app/src/main/cpp/fkinject.c     root EV_KEY / EV_REL 注入 helper
 ```
 
 ---

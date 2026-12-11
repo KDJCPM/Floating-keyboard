@@ -67,6 +67,16 @@ tap_text /tmp/after-save.xml 'EXIT'
 sleep 2
 dump /tmp/after-exit.xml
 
+# The editor must hand control back to the live HUD and settings orb.
+if ! adb shell dumpsys window windows | grep -q 'FloatingHud:'; then
+  echo "LIVE HUD NOT RESTORED"
+  exit 1
+fi
+adb shell input tap $((W * 90 / 100)) $((H * 145 / 1000))
+sleep 2
+dump /tmp/after-exit-menu.xml
+grep -q '编辑浮动控件布局' /tmp/after-exit-menu.xml
+
 if ! adb shell pidof "$PKG" >/dev/null; then
   echo "APP PROCESS DIED"
   exit 1

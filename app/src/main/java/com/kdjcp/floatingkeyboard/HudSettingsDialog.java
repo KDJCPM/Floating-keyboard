@@ -181,7 +181,7 @@ public final class HudSettingsDialog {
         cancelParams.topMargin = dp(10);
         panel.addView(cancel, cancelParams);
 
-        TextView footer = Ui.text(context, "v1.1 · /dev/input/event0-8 · Anland HUD",
+        TextView footer = Ui.text(context, "v1.2 · /dev/input/event0-8 · Anland HUD",
                 10, 0xFF6F6B7A, false);
         footer.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams footerParams = new LinearLayout.LayoutParams(
