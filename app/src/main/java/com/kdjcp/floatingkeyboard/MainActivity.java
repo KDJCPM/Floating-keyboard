@@ -253,7 +253,7 @@ public final class MainActivity extends android.app.Activity {
             Toast.makeText(this, "浮动 HUD 已停止", Toast.LENGTH_SHORT).show();
         });
         TextView edit = actionButton("编辑布局", R.drawable.ic_edit,
-                v -> startActivity(new Intent(this, HudEditorActivity.class)));
+                v -> openInlineEditor());
         stopButton.setLayoutParams(weightParams(1, dp(6)));
         edit.setLayoutParams(weightParams(1, 0));
         actionRow.addView(stopButton);
@@ -433,6 +433,25 @@ public final class MainActivity extends android.app.Activity {
             } catch (Exception ignored) {
                 // Device without an overlay settings screen.
             }
+        }
+    }
+
+    private void openInlineEditor() {
+        if (!Settings.canDrawOverlays(this)) {
+            requestOverlayPermission();
+            return;
+        }
+        Intent intent = new Intent(this, OverlayService.class);
+        intent.setAction(OverlayService.ACTION_OPEN_EDITOR);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent);
+            } else {
+                startService(intent);
+            }
+        } catch (Exception exception) {
+            Toast.makeText(this, "无法打开布局编辑器：" + exception.getMessage(),
+                    Toast.LENGTH_LONG).show();
         }
     }
 

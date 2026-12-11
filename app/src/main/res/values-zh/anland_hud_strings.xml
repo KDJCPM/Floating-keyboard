@@ -1,0 +1,555 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hud_controls_switch">显示浮动 HUD 控件</string>
+
+    <string name="hud_controls_hint">显示可编辑的触摸板、方向键、摇杆和快捷按键。</string>
+
+    <string name="hud_edit_layout">编辑浮动控件布局</string>
+
+    <string name="hud_export_layout">导出 HUD 布局…</string>
+
+    <string name="hud_import_layout">导入 HUD 布局…</string>
+
+    <string name="hud_export_done">已导出 HUD 布局</string>
+
+    <string name="hud_export_failed">无法导出 HUD 布局</string>
+
+    <string name="hud_import_done">已导入 HUD 布局</string>
+
+    <string name="hud_import_failed">无法导入该布局文件</string>
+
+    <string name="hud_overlay_saved">布局已保存</string>
+
+    <string name="hud_overlay_hidden_on">HUD 已隐藏，再次使用保留的控件可恢复</string>
+
+    <string name="hud_overlay_hidden_off">HUD 已恢复</string>
+
+    <string name="hud_overlay_save_error">保存布局失败</string>
+
+    <string name="hud_overlay_changes_discarded">已放弃更改</string>
+
+    <string name="hud_overlay_exit_title">退出 HUD 编辑器</string>
+
+    <string name="hud_overlay_exit_message">退出前保存布局更改吗？</string>
+
+    <string name="hud_overlay_save_and_exit">保存并退出</string>
+
+    <string name="hud_overlay_discard">放弃</string>
+
+    <string name="hud_overlay_cancel">取消</string>
+
+    <string name="hud_overlay_orientation_title">方向提示</string>
+
+    <string name="hud_overlay_orientation_message">竖屏和横屏布局分别保存。\n\n旋转设备，即可分别自定义每种屏幕方向下的按键和停靠位置。</string>
+
+    <string name="hud_overlay_got_it">知道了</string>
+
+    <string name="hud_overlay_copy_portrait_here">将竖屏布局复制到此处</string>
+
+    <string name="hud_overlay_copy_landscape_here">将横屏布局复制到此处</string>
+
+    <string name="hud_overlay_productivity_preset">桌面 / 办公预设（10% 内缩）</string>
+
+    <string name="hud_overlay_user_portrait_hotkeys_layout">用户竖屏快捷键布局</string>
+
+    <string name="hud_overlay_clear_active_layout">清空当前布局</string>
+
+    <string name="hud_overlay_layout_options_title">布局选项与预设</string>
+
+    <string name="hud_overlay_copied">已复制布局</string>
+
+    <string name="hud_overlay_productivity_preset_loaded">已载入桌面 / 办公预设（10% 内缩）</string>
+
+    <string name="hud_overlay_user_portrait_layout_loaded">已载入用户竖屏布局</string>
+
+    <string name="hud_overlay_layout_cleared">已清空布局</string>
+
+    <string name="hud_overlay_add_standard_key_button">标准按键</string>
+
+    <string name="hud_overlay_add_super_gesture_nub">Super 手势区域</string>
+
+    <string name="hud_overlay_add_trackpoint">TrackPoint（鼠标 / 滚动）</string>
+
+    <string name="hud_overlay_add_steam_deck_trackpad">Steam Deck 触摸板（触摸板 / 鼠标）</string>
+
+    <string name="hud_overlay_add_scroll_bar">滚动条（纵向 / 横向）</string>
+
+    <string name="hud_overlay_add_dpad">方向键（滑动十字）</string>
+
+    <string name="hud_overlay_add_group">聚合容器</string>
+
+    <string name="hud_widget_group">聚合</string>
+
+    <string name="hud_group_children">子按键</string>
+
+    <string name="hud_group_add_key">向聚合中添加按键</string>
+
+    <string name="hud_group_empty">这个聚合里还没有按键</string>
+
+    <string name="hud_group_add_existing">移入已有按键</string>
+
+    <string name="hud_group_detach">移出</string>
+
+    <string name="hud_group_drop_hint">把按键拖到这里</string>
+
+    <string name="hud_group_moved_in">已移入聚合</string>
+
+    <string name="hud_overlay_add_widget_title">添加控件</string>
+
+    <string name="hud_overlay_daemon_connected">守护进程已连接</string>
+
+    <string name="hud_overlay_daemon_offline">守护进程未连接</string>
+
+    <string name="hud_overlay_toolbar_save">保存</string>
+
+    <string name="hud_overlay_toolbar_add">添加</string>
+
+    <string name="hud_overlay_toolbar_layout">布局</string>
+
+    <string name="hud_overlay_toolbar_exit">退出</string>
+
+    <string name="hud_overlay_label_key">按键</string>
+
+    <string name="hud_overlay_label_super">超级键</string>
+
+    <string name="hud_overlay_label_mouse">鼠标</string>
+
+    <string name="hud_overlay_label_touchpad">触摸板</string>
+
+    <string name="hud_overlay_label_scroll">滚动</string>
+
+    <string name="hud_overlay_label_dpad">方向键</string>
+
+    <string name="hud_delete_short">删除</string>
+
+    <string name="hud_duplicate_short">复制</string>
+
+    <string name="hud_delete_confirm">确认？</string>
+
+    <string name="hud_title_button_properties">按钮属性</string>
+
+    <string name="hud_properties_title">%1$s 属性</string>
+
+    <string name="hud_dock_button_properties">扩展栏按钮属性</string>
+
+    <string name="hud_widget_super_gesture">超级手势</string>
+
+    <string name="hud_widget_trackpoint">指点杆</string>
+
+    <string name="hud_widget_touchpad">触摸板</string>
+
+    <string name="hud_widget_scrollbar">滚动条</string>
+
+    <string name="hud_widget_dpad">方向键</string>
+
+    <string name="hud_display_label">显示标签</string>
+
+    <string name="hud_width_dp">宽度（dp）：</string>
+
+    <string name="hud_height_dp">高度（dp）：</string>
+
+    <string name="hud_corner_dp">圆角（dp）：</string>
+
+    <string name="hud_opacity_percent">不透明度（%）：</string>
+
+    <string name="hud_action_mapping">动作映射：</string>
+
+    <string name="hud_main_action">主动作</string>
+
+    <string name="hud_popup_swipe_up">弹出动作（上滑）</string>
+
+    <string name="hud_swipe_actions">方向动作</string>
+
+    <string name="hud_direction_left">左</string>
+
+    <string name="hud_direction_right">右</string>
+
+    <string name="hud_direction_up">上</string>
+
+    <string name="hud_direction_down">下</string>
+
+    <string name="hud_trackpoint_mode">指点杆模式：</string>
+
+    <string name="hud_mode">模式</string>
+
+    <string name="hud_mode_mouse">鼠标</string>
+
+    <string name="hud_mode_scroll">滚动</string>
+
+    <string name="hud_orientation_vertical">竖向</string>
+
+    <string name="hud_orientation_horizontal">横向</string>
+
+    <string name="hud_sensitivity_x10">灵敏度（×10）：</string>
+
+    <string name="hud_deadzone_dp">死区（dp）：</string>
+
+    <string name="hud_color_theme">颜色主题：</string>
+
+    <string name="hud_haptic_feedback">触觉反馈</string>
+
+    <string name="hud_hold_to_repeat">按住时连续发送</string>
+
+    <string name="hud_nudge_position">微调位置：</string>
+
+    <string name="hud_unassigned">未分配</string>
+
+    <string name="hud_text_action">文本：%1$s</string>
+
+    <string name="hud_system_action">系统：%1$s</string>
+
+    <string name="hud_key_code">按键 %1$d</string>
+
+    <string-array name="hud_color_theme_names">
+        <item>石板色</item>
+        <item>青色</item>
+        <item>深红</item>
+        <item>琥珀</item>
+        <item>翡翠</item>
+        <item>隐匿</item>
+    </string-array>
+
+
+    <string name="hud_picker_back">返回</string>
+
+    <string name="hud_picker_title">选择按键 / 动作</string>
+
+    <string name="hud_picker_search">搜索按键…</string>
+
+    <string name="hud_tab_keys">按键</string>
+
+    <string name="hud_tab_mods_system">修饰键与系统</string>
+
+    <string name="hud_tab_combo">组合键</string>
+
+    <string name="hud_none">无</string>
+
+    <string name="hud_system_soft_keyboard">软键盘</string>
+
+    <string name="hud_system_virtual_keyboard">虚拟键盘</string>
+
+    <string name="hud_system_settings">设置</string>
+
+    <string name="hud_system_mouse_left">鼠标左键</string>
+
+    <string name="hud_system_mouse_right">鼠标右键</string>
+
+    <string name="hud_system_mouse_middle">鼠标中键</string>
+
+    <string name="hud_system_scroll_up">向上滚动</string>
+
+    <string name="hud_system_scroll_down">向下滚动</string>
+
+    <string name="hud_combo_slot">槽位 %1$d</string>
+
+    <string name="hud_combo_builder_hint">最多选择 3 个按键。高亮槽位为当前槽位，选择按键即可填入。</string>
+
+    <string name="hud_combo_clear_all">清除全部</string>
+
+    <string name="hud_combo_apply">应用组合键</string>
+
+    <string name="hud_combo_empty">（空）</string>
+
+    <string name="hud_layout_1">切换布局 1</string>
+
+    <string name="hud_layout_2">切换布局 2</string>
+
+    <string name="hud_layout_3">切换布局 3</string>
+
+    <string name="hud_slot_1">布局 1</string>
+
+    <string name="hud_slot_2">布局 2</string>
+
+    <string name="hud_slot_3">布局 3</string>
+
+    <string name="hud_export_choose">选择要导出的布局</string>
+
+    <string name="hud_import_choose">选择要覆盖的布局</string>
+
+    <string name="hud_import_source_choose">选择备份中的布局</string>
+
+    <string name="hud_appearance">外观</string>
+
+    <string name="hud_conditions">条件触发</string>
+
+    <string name="hud_send_on_release">松手发送（无法连续发送）</string>
+
+    <string name="hud_send_immediately">按下立即发送</string>
+
+    <string name="hud_system_toggle_hud_hidden">隐藏 / 恢复 HUD</string>
+
+    <string name="hud_long_press_action">长按触发</string>
+
+    <string name="hud_long_press_delay">长按时间（毫秒）</string>
+
+    <string name="hud_long_press_hint">松手发送模式下，长按触发后不会发送主动作；立即发送模式下，主动作已经发送。</string>
+
+    <string name="hud_resize_panel">拖动以调整属性面板大小</string>
+
+
+
+    <string name="projection_title">外接屏投屏</string>
+
+    <string name="projection_settings_description">在已连接的外接屏上显示 Linux 桌面</string>
+
+    <string name="projection_source">投屏来源</string>
+
+    <string name="projection_reload_sources">刷新来源</string>
+
+    <string name="projection_standalone_source">Anland（连接设置）</string>
+
+    <string name="projection_targets">外接显示器</string>
+
+    <string name="projection_start_on">投屏到 %1$s</string>
+
+    <string name="projection_open_controller">进入 Anland</string>
+
+    <string name="projection_opening_source">正在打开桌面…</string>
+
+    <string name="projection_automatic">自动选择</string>
+
+    <string name="projection_refresh_rate">外屏刷新率</string>
+
+    <string name="projection_refresh_summary">刷新率 · %1$s（当前 %2$s）</string>
+
+    <string name="projection_hardware_refresh_failed">高通接口未能切换外屏刷新率。</string>
+
+    <string name="projection_starting">正在连接外接屏…</string>
+
+    <string name="projection_status_active">正在投屏到 %1$s</string>
+
+    <string name="projection_droidspaces_loading">正在查找可投屏的桌面…</string>
+
+    <string name="projection_no_source">没有可投屏的桌面。请启动已启用 Anland 的 Droidspaces 容器，或检查连接设置。</string>
+
+    <string name="projection_droidspaces_failed">无法读取 Droidspaces 容器列表。</string>
+
+    <string name="projection_no_display">所选外接屏当前不可用。</string>
+
+    <string name="projection_no_displays">未检测到外接显示器。</string>
+
+    <string name="projection_disconnected">外接屏已断开</string>
+
+    <string name="projection_failed">无法启动或维持外接屏投屏。</string>
+
+    <string name="projection_hdr_unsupported">此桌面需要支持 HDR10 的外接屏。</string>
+
+    <string name="projection_in_use">另一个桌面正在投屏。</string>
+
+    <string name="projection_stop">停止投屏</string>
+
+    <string name="projection_notification">Linux 桌面正在 %1$s 上显示</string>
+
+    <string name="projection_use_hud">投屏时显示专属 HUD</string>
+
+    <string name="projection_edit_hud">编辑投屏控制台布局</string>
+
+    <string name="projection_dim_lock">暗屏护屏锁</string>
+
+    <string name="projection_unlock">解除暗屏护屏锁</string>
+
+    <string name="projection_hdr_panel">HDR 实时调节</string>
+
+    <string name="projection_hdr_inactive">本次投屏未启用 HDR。</string>
+
+    <string name="projection_sdr_white">SDR 参考白</string>
+
+    <string name="projection_tablet_badge">数位板</string>
+
+    <string name="projection_center_cursor">外屏光标居中</string>
+
+    <string name="projection_backdrop_status">%1$s · %2$s · %3$d×%4$d @ %5$s Hz</string>
+
+    <string name="projection_preview_status">外接屏预览 · 16:9</string>
+
+    <string name="projection_restore_defaults">恢复默认</string>
+
+    <string name="projection_slider_value">%1$s · %2$s</string>
+
+    <string name="projection_rotate">旋转 90°</string>
+
+    <string name="projection_rotate_requires_root">旋转外接屏需要 Root 权限。</string>
+
+    <string name="projection_rotate_failed">无法旋转外接屏。</string>
+
+    <string name="projection_extend_mode">扩展屏幕模式</string>
+
+    <string name="projection_auto_extend">自动扩展外接屏</string>
+
+    <string name="projection_extend_active">桌面已扩展到 %1$s</string>
+
+    <string name="projection_extend_stop">停止扩展</string>
+
+    <string name="projection_extend_failed">无法将 KWin 桌面扩展到所选显示器。</string>
+
+    <string name="projection_open_desktop">进入 Anland 桌面</string>
+
+    <string name="hud_editor_snap">吸附</string>
+
+    <string name="hud_editor_snap_on">已开启磁吸</string>
+
+    <string name="hud_editor_snap_off">已关闭磁吸</string>
+
+    <string name="hud_editor_select_layout">选择布局</string>
+
+    <string name="hud_editor_layout_number">布局 %1$d</string>
+
+    <string name="hud_editor_preset_actions">预设操作</string>
+
+    <string name="hud_editor_productivity_layout">办公布局（办公 / 桌面）</string>
+
+    <string name="hud_editor_portrait_layout">竖屏快捷键布局</string>
+
+    <string name="hud_editor_clear_layout">清空当前布局</string>
+
+    <string name="hud_editor_widget_key">按键</string>
+
+    <string name="hud_editor_widget_standard">标准按键</string>
+
+    <string name="hud_editor_widget_dpad">方向键</string>
+
+    <string name="hud_editor_widget_directional">方向控制</string>
+
+    <string name="hud_editor_widget_touchpad">触摸板</string>
+
+    <string name="hud_editor_widget_mouse_trackpad">鼠标触摸板</string>
+
+    <string name="hud_editor_widget_slider">滑块</string>
+
+    <string name="hud_editor_widget_scrollbar">滚动条</string>
+
+    <string name="hud_editor_widget_gesture">手势</string>
+
+    <string name="hud_editor_widget_swipe">四向滑动</string>
+
+    <string name="hud_editor_widget_group">分组</string>
+
+    <string name="hud_editor_widget_container">按键容器</string>
+
+    <string name="hud_editor_duplicated">已复制按键</string>
+
+    <string name="hud_editor_deleted">已删除按键</string>
+
+    <string name="hud_editor_transform">变换</string>
+
+    <string name="hud_editor_label">标签</string>
+
+    <string name="hud_editor_event">事件</string>
+
+    <string name="hud_editor_style">样式</string>
+
+    <string name="hud_editor_preview">预览</string>
+
+    <string name="hud_editor_delete">删除</string>
+
+    <string name="hud_editor_copy">复制</string>
+
+    <string name="hud_editor_done">完成</string>
+
+    <string name="hud_editor_width">宽度</string>
+
+    <string name="hud_editor_height">高度</string>
+
+    <string name="hud_editor_corner_radius">圆角半径</string>
+
+    <string name="hud_editor_corner_shape">圆角形状（Zalith 预设）</string>
+
+    <string name="hud_editor_text_pill">Aa 文本</string>
+
+    <string name="hud_editor_icon_pill">❖ 矢量图标</string>
+
+    <string name="hud_editor_text_alignment">文本对齐</string>
+
+    <string name="hud_editor_center">居中</string>
+
+    <string name="hud_editor_text_color">文本颜色</string>
+
+    <string name="hud_editor_select_icon">选择矢量图标</string>
+
+    <string name="hud_editor_none_text">无（文本）</string>
+
+    <string name="hud_editor_primary_action">主要操作</string>
+
+    <string name="hud_editor_popup_action">弹出操作（向上滑动）</string>
+
+    <string name="hud_editor_direction_actions">方向操作</string>
+
+    <string name="hud_editor_pointer_settings">指针设置</string>
+
+    <string name="hud_editor_mode_format">模式：%1$s</string>
+
+    <string name="hud_editor_sensitivity">灵敏度</string>
+
+    <string name="hud_editor_opacity">不透明度</string>
+
+    <string name="hud_editor_background_color">背景颜色</string>
+
+    <string name="hud_editor_border_stroke">边框宽度</string>
+
+    <string name="hud_editor_border_color">边框颜色</string>
+
+    <string name="hud_editor_control_style">控件样式</string>
+
+    <string name="hud_editor_style_flat">简约平面</string>
+
+    <string name="hud_editor_style_bevel">经典斜面</string>
+
+    <string name="hud_editor_style_glass">玻璃描边</string>
+
+    <string name="hud_editor_set_value">设置%1$s</string>
+
+    <string name="hud_editor_range">范围：%1$d - %2$d %3$s</string>
+
+    <string name="hud_editor_apply">应用</string>
+
+    <string name="hud_editor_direction_action">%1$s%2$s：%3$s</string>
+
+    <string name="hud_editor_swipe_prefix">滑动</string>
+
+    <string name="hud_editor_empty_combo">空组合键</string>
+
+    <string name="hud_editor_text">文本</string>
+
+    <string name="hud_editor_configured">已配置</string>
+
+    <string name="hud_editor_shape_top_left">左上</string>
+
+    <string name="hud_editor_shape_top_right">右上</string>
+
+    <string name="hud_editor_shape_bottom_left">左下</string>
+
+    <string name="hud_editor_shape_bottom_right">右下</string>
+
+    <string name="hud_editor_shape_left">左侧两角</string>
+
+    <string name="hud_editor_shape_right">右侧两角</string>
+
+    <string name="hud_editor_shape_all">全部四角</string>
+
+    <string name="hud_editor_shape_none">无（直角）</string>
+
+    <string name="hud_editor_icon_mouse_l">鼠标左键</string>
+
+    <string name="hud_editor_icon_mouse_r">鼠标右键</string>
+
+    <string name="hud_editor_icon_paste">粘贴</string>
+
+    <string name="hud_editor_icon_keyboard">键盘</string>
+
+    <string name="hud_editor_icon_fullscreen">全屏</string>
+
+    <string name="hud_editor_icon_menu">菜单</string>
+
+    <string name="hud_editor_icon_settings">设置</string>
+
+    <string name="hud_projection_layer">投屏图层</string>
+
+    <string name="hud_projection_layer_to_hud">返回桌面图层</string>
+
+    <string name="hud_projection_preset">外接屏控制台预设</string>
+
+    <string name="hud_projection_preset_loaded">已载入当前方向的投屏控制台预设</string>
+
+    <string name="hud_tab_projection">外接屏投屏</string>
+
+</resources>

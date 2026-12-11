@@ -262,6 +262,53 @@ public final class RootInput {
         }
     }
 
+    public void injectRelative(int relCode, int value) {
+        if (relCode < 0 || value == 0) {
+            return;
+        }
+        if (!ready) {
+            ensureStarted();
+        }
+        if (nativeMode) {
+            writeNative("R " + relCode + " " + value);
+        } else if (ready) {
+            queue.execute(() -> runOneShotSilently(activeSu,
+                    buildRelativeCommand(relCode, value)));
+        }
+    }
+
+    public void injectMouseMotion(float dx, float dy) {
+        int x = Math.round(dx);
+        int y = Math.round(dy);
+        if (x != 0) injectRelative(0, x); // REL_X
+        if (y != 0) injectRelative(1, y); // REL_Y
+    }
+
+    public void injectScroll(int axis, float amount) {
+        int ticks = Math.round(amount);
+        if (axis == 0) {
+            if (ticks != 0) injectRelative(8, ticks); // REL_WHEEL
+        } else {
+            if (ticks != 0) injectRelative(6, ticks); // REL_HWHEEL
+        }
+    }
+
+    public void sendText(String text) {
+        if (text == null || text.isEmpty()) {
+            return;
+        }
+        String safe = text.replace("\n", " ").replace("\r", " ");
+        safe = safe.replace(" ", "%s");
+        runRootCommand("input text " + shellQuote(safe));
+    }
+
+    private static String buildRelativeCommand(int code, int value) {
+        return "for i in 0 1 2 3 4 5 6 7 8; do d=/dev/input/event$i; "
+                + "[ -e \"$d\" ] || continue; "
+                + "/system/bin/sendevent \"$d\" 2 " + code + " " + value + "; "
+                + "/system/bin/sendevent \"$d\" 0 0 0; done";
+    }
+
     public void runRootCommand(String command) {
         if (command == null || command.trim().isEmpty()) {
             return;

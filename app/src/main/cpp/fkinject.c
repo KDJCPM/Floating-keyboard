@@ -6,6 +6,7 @@
  * user's configured su command and talks to the Android app over stdin:
  *
  *   K <evdev-code> <1|0>   key down/up, followed by SYN_REPORT
+ *   R <evdev-code> <value> relative axis event, followed by SYN_REPORT
  *   C <shell-command>      run a root shell command
  *   Q                      quit
  *
@@ -79,6 +80,14 @@ int main(void) {
             if (sscanf(line + 1, "%d %d", &code, &value) == 2
                     && code >= 0 && code <= KEY_MAX) {
                 write_event(EV_KEY, code, value ? 1 : 0);
+                sync_event();
+            }
+        } else if (line[0] == 'R') {
+            int code = 0;
+            int value = 0;
+            if (sscanf(line + 1, "%d %d", &code, &value) == 2
+                    && code >= 0 && code <= REL_MAX) {
+                write_event(EV_REL, code, value);
                 sync_event();
             }
         } else if (line[0] == 'S') {

@@ -1,0 +1,555 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hud_controls_switch">Show floating HUD controls</string>
+
+    <string name="hud_controls_hint">Show editable touchpad, D-pad, stick and shortcut controls.</string>
+
+    <string name="hud_edit_layout">Edit floating control layout</string>
+
+    <string name="hud_export_layout">Export HUD layout…</string>
+
+    <string name="hud_import_layout">Import HUD layout…</string>
+
+    <string name="hud_export_done">HUD layout exported</string>
+
+    <string name="hud_export_failed">Could not export HUD layout</string>
+
+    <string name="hud_import_done">HUD layout imported</string>
+
+    <string name="hud_import_failed">Could not import that layout file</string>
+
+    <string name="hud_overlay_saved">Layout Saved</string>
+
+    <string name="hud_overlay_hidden_on">HUD hidden — use the visible control to restore it</string>
+
+    <string name="hud_overlay_hidden_off">HUD restored</string>
+
+    <string name="hud_overlay_save_error">Error saving layout</string>
+
+    <string name="hud_overlay_changes_discarded">Changes Discarded</string>
+
+    <string name="hud_overlay_exit_title">EXIT HUD EDITOR</string>
+
+    <string name="hud_overlay_exit_message">Save layout changes before exiting?</string>
+
+    <string name="hud_overlay_save_and_exit">SAVE &amp; EXIT</string>
+
+    <string name="hud_overlay_discard">DISCARD</string>
+
+    <string name="hud_overlay_cancel">CANCEL</string>
+
+    <string name="hud_overlay_orientation_title">ORIENTATION NOTICE</string>
+
+    <string name="hud_overlay_orientation_message">Portrait and Landscape layouts are stored independently.\n\nRotate your device to customize buttons and dock positions for each orientation separately.</string>
+
+    <string name="hud_overlay_got_it">GOT IT</string>
+
+    <string name="hud_overlay_copy_portrait_here">Copy Portrait Layout Here</string>
+
+    <string name="hud_overlay_copy_landscape_here">Copy Landscape Layout Here</string>
+
+    <string name="hud_overlay_productivity_preset">Desktop / Productivity Preset (10% Inset)</string>
+
+    <string name="hud_overlay_user_portrait_hotkeys_layout">User Portrait Hotkeys Layout</string>
+
+    <string name="hud_overlay_clear_active_layout">Clear Active Layout</string>
+
+    <string name="hud_overlay_layout_options_title">Layout Options &amp; Presets</string>
+
+    <string name="hud_overlay_copied">Layout Copied</string>
+
+    <string name="hud_overlay_productivity_preset_loaded">Desktop / Productivity Preset (10% Inset) Loaded</string>
+
+    <string name="hud_overlay_user_portrait_layout_loaded">User Portrait Layout Loaded</string>
+
+    <string name="hud_overlay_layout_cleared">Layout Cleared</string>
+
+    <string name="hud_overlay_add_standard_key_button">Standard Key Button</string>
+
+    <string name="hud_overlay_add_super_gesture_nub">Super Gesture Nub</string>
+
+    <string name="hud_overlay_add_trackpoint">TrackPoint (Mouse / Scroll)</string>
+
+    <string name="hud_overlay_add_steam_deck_trackpad">Steam Deck Trackpad (Touchpad / Mouse)</string>
+
+    <string name="hud_overlay_add_scroll_bar">Scroll Bar (Vertical / Horizontal)</string>
+
+    <string name="hud_overlay_add_dpad">D-Pad (Sliding Cross)</string>
+
+    <string name="hud_overlay_add_group">Group container</string>
+
+    <string name="hud_widget_group">GROUP</string>
+
+    <string name="hud_group_children">Child keys</string>
+
+    <string name="hud_group_add_key">Add key to group</string>
+
+    <string name="hud_group_empty">No keys in this group yet</string>
+
+    <string name="hud_group_add_existing">Move existing key in</string>
+
+    <string name="hud_group_detach">Take out</string>
+
+    <string name="hud_group_drop_hint">Drop keys here</string>
+
+    <string name="hud_group_moved_in">Key moved into group</string>
+
+    <string name="hud_overlay_add_widget_title">Add Widget</string>
+
+    <string name="hud_overlay_daemon_connected">DAEMON CONNECTED</string>
+
+    <string name="hud_overlay_daemon_offline">DAEMON OFFLINE</string>
+
+    <string name="hud_overlay_toolbar_save">SAVE</string>
+
+    <string name="hud_overlay_toolbar_add">ADD</string>
+
+    <string name="hud_overlay_toolbar_layout">LAYOUT</string>
+
+    <string name="hud_overlay_toolbar_exit">EXIT</string>
+
+    <string name="hud_overlay_label_key">KEY</string>
+
+    <string name="hud_overlay_label_super">SUPER</string>
+
+    <string name="hud_overlay_label_mouse">MOUSE</string>
+
+    <string name="hud_overlay_label_touchpad">TOUCHPAD</string>
+
+    <string name="hud_overlay_label_scroll">SCROLL</string>
+
+    <string name="hud_overlay_label_dpad">D-PAD</string>
+
+    <string name="hud_delete_short">DEL</string>
+
+    <string name="hud_duplicate_short">DUP</string>
+
+    <string name="hud_delete_confirm">CONFIRM?</string>
+
+    <string name="hud_title_button_properties">BUTTON PROPERTIES</string>
+
+    <string name="hud_properties_title">%1$s PROPERTIES</string>
+
+    <string name="hud_dock_button_properties">DOCK BUTTON PROPERTIES</string>
+
+    <string name="hud_widget_super_gesture">SUPER GESTURE</string>
+
+    <string name="hud_widget_trackpoint">TRACKPOINT</string>
+
+    <string name="hud_widget_touchpad">TOUCHPAD</string>
+
+    <string name="hud_widget_scrollbar">SCROLLBAR</string>
+
+    <string name="hud_widget_dpad">D-PAD</string>
+
+    <string name="hud_display_label">Display Label</string>
+
+    <string name="hud_width_dp">Width (dp):</string>
+
+    <string name="hud_height_dp">Height (dp):</string>
+
+    <string name="hud_corner_dp">Corner (dp):</string>
+
+    <string name="hud_opacity_percent">Opacity (%):</string>
+
+    <string name="hud_action_mapping">Action Mapping:</string>
+
+    <string name="hud_main_action">Main Action</string>
+
+    <string name="hud_popup_swipe_up">Popup (Swipe Up)</string>
+
+    <string name="hud_swipe_actions">Direction actions</string>
+
+    <string name="hud_direction_left">Left</string>
+
+    <string name="hud_direction_right">Right</string>
+
+    <string name="hud_direction_up">Up</string>
+
+    <string name="hud_direction_down">Down</string>
+
+    <string name="hud_trackpoint_mode">TrackPoint Mode:</string>
+
+    <string name="hud_mode">Mode</string>
+
+    <string name="hud_mode_mouse">MOUSE</string>
+
+    <string name="hud_mode_scroll">SCROLL</string>
+
+    <string name="hud_orientation_vertical">VERTICAL</string>
+
+    <string name="hud_orientation_horizontal">HORIZONTAL</string>
+
+    <string name="hud_sensitivity_x10">Sensitivity (x10):</string>
+
+    <string name="hud_deadzone_dp">Deadzone (dp):</string>
+
+    <string name="hud_color_theme">Color Theme:</string>
+
+    <string name="hud_haptic_feedback">Haptic Feedback</string>
+
+    <string name="hud_hold_to_repeat">Repeat while held</string>
+
+    <string name="hud_nudge_position">Fine-tune Position (Nudge):</string>
+
+    <string name="hud_unassigned">Unassigned</string>
+
+    <string name="hud_text_action">Text: %1$s</string>
+
+    <string name="hud_system_action">System: %1$s</string>
+
+    <string name="hud_key_code">Key %1$d</string>
+
+    <string-array name="hud_color_theme_names">
+        <item>Slate</item>
+        <item>Cyan</item>
+        <item>Crimson</item>
+        <item>Amber</item>
+        <item>Emerald</item>
+        <item>Stealth</item>
+    </string-array>
+
+
+    <string name="hud_picker_back">BACK</string>
+
+    <string name="hud_picker_title">SELECT KEY / ACTION</string>
+
+    <string name="hud_picker_search">Search keys…</string>
+
+    <string name="hud_tab_keys">KEYS</string>
+
+    <string name="hud_tab_mods_system">MODS &amp; SYS</string>
+
+    <string name="hud_tab_combo">COMBO</string>
+
+    <string name="hud_none">None</string>
+
+    <string name="hud_system_soft_keyboard">Soft Keyboard</string>
+
+    <string name="hud_system_virtual_keyboard">Virtual Keyboard</string>
+
+    <string name="hud_system_settings">Settings</string>
+
+    <string name="hud_system_mouse_left">Mouse Left</string>
+
+    <string name="hud_system_mouse_right">Mouse Right</string>
+
+    <string name="hud_system_mouse_middle">Mouse Middle</string>
+
+    <string name="hud_system_scroll_up">Scroll Up</string>
+
+    <string name="hud_system_scroll_down">Scroll Down</string>
+
+    <string name="hud_combo_slot">Slot %1$d</string>
+
+    <string name="hud_combo_builder_hint">Pick up to 3 keys. Active slot is highlighted; pick a key to fill it.</string>
+
+    <string name="hud_combo_clear_all">CLEAR ALL</string>
+
+    <string name="hud_combo_apply">APPLY COMBO</string>
+
+    <string name="hud_combo_empty">(empty)</string>
+
+    <string name="hud_layout_1">Switch to layout 1</string>
+
+    <string name="hud_layout_2">Switch to layout 2</string>
+
+    <string name="hud_layout_3">Switch to layout 3</string>
+
+    <string name="hud_slot_1">Layout 1</string>
+
+    <string name="hud_slot_2">Layout 2</string>
+
+    <string name="hud_slot_3">Layout 3</string>
+
+    <string name="hud_export_choose">Choose a layout to export</string>
+
+    <string name="hud_import_choose">Choose a layout to replace</string>
+
+    <string name="hud_import_source_choose">Choose a layout from the backup</string>
+
+    <string name="hud_appearance">Appearance</string>
+
+    <string name="hud_conditions">Trigger conditions</string>
+
+    <string name="hud_send_on_release">Send on release (repeat unavailable)</string>
+
+    <string name="hud_send_immediately">Send immediately on press</string>
+
+    <string name="hud_system_toggle_hud_hidden">Hide / restore HUD</string>
+
+    <string name="hud_long_press_action">Long-press action</string>
+
+    <string name="hud_long_press_delay">Hold time (ms)</string>
+
+    <string name="hud_long_press_hint">Send on release suppresses the main action after a long press. In immediate mode, the main action has already been sent.</string>
+
+    <string name="hud_resize_panel">Drag to resize the properties panel</string>
+
+
+
+    <string name="projection_title">External display</string>
+
+    <string name="projection_settings_description">Show the Linux desktop on a connected display</string>
+
+    <string name="projection_source">Projection source</string>
+
+    <string name="projection_reload_sources">Refresh sources</string>
+
+    <string name="projection_standalone_source">Anland (connection settings)</string>
+
+    <string name="projection_targets">External displays</string>
+
+    <string name="projection_start_on">Project to %1$s</string>
+
+    <string name="projection_open_controller">Open Anland</string>
+
+    <string name="projection_opening_source">Opening the desktop…</string>
+
+    <string name="projection_automatic">Automatic</string>
+
+    <string name="projection_refresh_rate">External display refresh rate</string>
+
+    <string name="projection_refresh_summary">Refresh rate · %1$s (current %2$s)</string>
+
+    <string name="projection_hardware_refresh_failed">Qualcomm could not switch the external display refresh rate.</string>
+
+    <string name="projection_starting">Connecting external display…</string>
+
+    <string name="projection_status_active">Projecting to %1$s</string>
+
+    <string name="projection_droidspaces_loading">Finding desktops…</string>
+
+    <string name="projection_no_source">No desktop is available. Start a Droidspaces container with Anland enabled or check the connection settings.</string>
+
+    <string name="projection_droidspaces_failed">Could not read the Droidspaces container list.</string>
+
+    <string name="projection_no_display">The selected external display is unavailable.</string>
+
+    <string name="projection_no_displays">No external displays are connected.</string>
+
+    <string name="projection_disconnected">External display disconnected</string>
+
+    <string name="projection_failed">Could not start or keep the external display active.</string>
+
+    <string name="projection_hdr_unsupported">This desktop requires an HDR10 external display.</string>
+
+    <string name="projection_in_use">A different desktop is already projecting.</string>
+
+    <string name="projection_stop">Stop projection</string>
+
+    <string name="projection_notification">Linux desktop on %1$s</string>
+
+    <string name="projection_use_hud">Show a dedicated HUD during projection</string>
+
+    <string name="projection_edit_hud">Edit projection console layout</string>
+
+    <string name="projection_dim_lock">Dim screen lock</string>
+
+    <string name="projection_unlock">Unlock dim screen</string>
+
+    <string name="projection_hdr_panel">Live HDR controls</string>
+
+    <string name="projection_hdr_inactive">HDR is off for this projection session.</string>
+
+    <string name="projection_sdr_white">SDR reference white</string>
+
+    <string name="projection_tablet_badge">Tablet</string>
+
+    <string name="projection_center_cursor">Center external cursor</string>
+
+    <string name="projection_backdrop_status">%1$s · %2$s · %3$d×%4$d @ %5$s Hz</string>
+
+    <string name="projection_preview_status">External display preview · 16:9</string>
+
+    <string name="projection_restore_defaults">Restore defaults</string>
+
+    <string name="projection_slider_value">%1$s · %2$s</string>
+
+    <string name="projection_rotate">Rotate 90°</string>
+
+    <string name="projection_rotate_requires_root">External display rotation requires root access.</string>
+
+    <string name="projection_rotate_failed">Could not rotate the external display.</string>
+
+    <string name="projection_extend_mode">Extended desktop mode</string>
+
+    <string name="projection_auto_extend">Automatically extend to an external display</string>
+
+    <string name="projection_extend_active">Desktop extended to %1$s</string>
+
+    <string name="projection_extend_stop">Stop extending</string>
+
+    <string name="projection_extend_failed">Could not extend the KWin desktop to the selected display.</string>
+
+    <string name="projection_open_desktop">Open Anland desktop</string>
+
+    <string name="hud_editor_snap">Snap</string>
+
+    <string name="hud_editor_snap_on">Magnet snap on</string>
+
+    <string name="hud_editor_snap_off">Magnet snap off</string>
+
+    <string name="hud_editor_select_layout">Select layout</string>
+
+    <string name="hud_editor_layout_number">Layout %1$d</string>
+
+    <string name="hud_editor_preset_actions">Preset actions</string>
+
+    <string name="hud_editor_productivity_layout">Productivity layout (office / desktop)</string>
+
+    <string name="hud_editor_portrait_layout">Portrait hotkeys layout</string>
+
+    <string name="hud_editor_clear_layout">Clear active layout (reset canvas)</string>
+
+    <string name="hud_editor_widget_key">Key button</string>
+
+    <string name="hud_editor_widget_standard">Standard key</string>
+
+    <string name="hud_editor_widget_dpad">D-Pad</string>
+
+    <string name="hud_editor_widget_directional">Directional pad</string>
+
+    <string name="hud_editor_widget_touchpad">Touchpad</string>
+
+    <string name="hud_editor_widget_mouse_trackpad">Mouse trackpad</string>
+
+    <string name="hud_editor_widget_slider">Slider</string>
+
+    <string name="hud_editor_widget_scrollbar">Scroll bar</string>
+
+    <string name="hud_editor_widget_gesture">Gesture</string>
+
+    <string name="hud_editor_widget_swipe">4-way swipe</string>
+
+    <string name="hud_editor_widget_group">Group</string>
+
+    <string name="hud_editor_widget_container">Key container</string>
+
+    <string name="hud_editor_duplicated">Duplicated button</string>
+
+    <string name="hud_editor_deleted">Deleted button</string>
+
+    <string name="hud_editor_transform">Transform</string>
+
+    <string name="hud_editor_label">Label</string>
+
+    <string name="hud_editor_event">Event</string>
+
+    <string name="hud_editor_style">Style</string>
+
+    <string name="hud_editor_preview">Preview</string>
+
+    <string name="hud_editor_delete">Delete</string>
+
+    <string name="hud_editor_copy">Copy</string>
+
+    <string name="hud_editor_done">Done</string>
+
+    <string name="hud_editor_width">Width</string>
+
+    <string name="hud_editor_height">Height</string>
+
+    <string name="hud_editor_corner_radius">Corner radius</string>
+
+    <string name="hud_editor_corner_shape">Corner shape (Zalith presets)</string>
+
+    <string name="hud_editor_text_pill">Aa Text</string>
+
+    <string name="hud_editor_icon_pill">❖ Vector icon</string>
+
+    <string name="hud_editor_text_alignment">Text alignment</string>
+
+    <string name="hud_editor_center">Center</string>
+
+    <string name="hud_editor_text_color">Text color</string>
+
+    <string name="hud_editor_select_icon">Select vector icon</string>
+
+    <string name="hud_editor_none_text">None (text)</string>
+
+    <string name="hud_editor_primary_action">Primary action</string>
+
+    <string name="hud_editor_popup_action">Popup action (swipe up)</string>
+
+    <string name="hud_editor_direction_actions">Direction actions</string>
+
+    <string name="hud_editor_pointer_settings">Pointer settings</string>
+
+    <string name="hud_editor_mode_format">Mode: %1$s</string>
+
+    <string name="hud_editor_sensitivity">Sensitivity</string>
+
+    <string name="hud_editor_opacity">Opacity</string>
+
+    <string name="hud_editor_background_color">Background color</string>
+
+    <string name="hud_editor_border_stroke">Border stroke</string>
+
+    <string name="hud_editor_border_color">Border color</string>
+
+    <string name="hud_editor_control_style">Control style variant</string>
+
+    <string name="hud_editor_style_flat">Minimal flat</string>
+
+    <string name="hud_editor_style_bevel">Classic bevel</string>
+
+    <string name="hud_editor_style_glass">Glass outline</string>
+
+    <string name="hud_editor_set_value">Set %1$s</string>
+
+    <string name="hud_editor_range">Range: %1$d - %2$d %3$s</string>
+
+    <string name="hud_editor_apply">Apply</string>
+
+    <string name="hud_editor_direction_action">%1$s %2$s: %3$s</string>
+
+    <string name="hud_editor_swipe_prefix">Swipe</string>
+
+    <string name="hud_editor_empty_combo">Empty combo</string>
+
+    <string name="hud_editor_text">Text</string>
+
+    <string name="hud_editor_configured">Configured</string>
+
+    <string name="hud_editor_shape_top_left">Top-left</string>
+
+    <string name="hud_editor_shape_top_right">Top-right</string>
+
+    <string name="hud_editor_shape_bottom_left">Bottom-left</string>
+
+    <string name="hud_editor_shape_bottom_right">Bottom-right</string>
+
+    <string name="hud_editor_shape_left">Left both</string>
+
+    <string name="hud_editor_shape_right">Right both</string>
+
+    <string name="hud_editor_shape_all">All 4 corners</string>
+
+    <string name="hud_editor_shape_none">None (sharp)</string>
+
+    <string name="hud_editor_icon_mouse_l">Mouse L</string>
+
+    <string name="hud_editor_icon_mouse_r">Mouse R</string>
+
+    <string name="hud_editor_icon_paste">Paste</string>
+
+    <string name="hud_editor_icon_keyboard">Keyboard</string>
+
+    <string name="hud_editor_icon_fullscreen">Fullscreen</string>
+
+    <string name="hud_editor_icon_menu">Menu</string>
+
+    <string name="hud_editor_icon_settings">Settings</string>
+
+    <string name="hud_projection_layer">Projection layer</string>
+
+    <string name="hud_projection_layer_to_hud">Return to desktop layer</string>
+
+    <string name="hud_projection_preset">External display console preset</string>
+
+    <string name="hud_projection_preset_loaded">Projection console preset loaded for this orientation</string>
+
+    <string name="hud_tab_projection">External</string>
+
+</resources>

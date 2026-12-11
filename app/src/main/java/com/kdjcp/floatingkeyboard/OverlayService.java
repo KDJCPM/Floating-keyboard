@@ -35,6 +35,7 @@ public final class OverlayService extends Service {
     public static volatile boolean running = false;
     public static final String ACTION_STOP = "com.kdjcp.floatingkeyboard.STOP";
     public static final String ACTION_REFRESH = "com.kdjcp.floatingkeyboard.REFRESH";
+    public static final String ACTION_OPEN_EDITOR = "com.kdjcp.floatingkeyboard.OPEN_EDITOR";
     public static final String EXTRA_TRANSFER_MODE = "transfer_mode";
     public static final String TRANSFER_EXPORT = "export";
     public static final String TRANSFER_IMPORT = "import";
@@ -48,7 +49,8 @@ public final class OverlayService extends Service {
     private View ballView;
     private WindowManager.LayoutParams ballParams;
     private HudSettingsDialog settingsDialog;
-    private HudEditorOverlay inlineEditor;
+    private AnlandHudLive liveHud;
+    private AnlandHudEditorOverlay editorOverlay;
     private boolean suppressed;
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
@@ -58,7 +60,7 @@ public final class OverlayService extends Service {
                 return;
             }
             if (HudRepository.ACTION_LAYOUT_CHANGED.equals(intent.getAction())) {
-                if (!suppressed && inlineEditor == null) {
+                if (!suppressed && editorOverlay == null) {
                     showAll();
                 }
             } else if (HudRepository.ACTION_UI_VISIBILITY.equals(intent.getAction())) {
@@ -78,6 +80,7 @@ public final class OverlayService extends Service {
         startForegroundSafely();
         registerOverlayReceiver();
         RootInput.get(this).ensureStarted();
+        liveHud = new AnlandHudLive(this, windowManager, this::openSettingsFromHud);
         showAll();
     }
 
@@ -89,6 +92,14 @@ public final class OverlayService extends Service {
         }
         if (intent != null && ACTION_REFRESH.equals(intent.getAction())) {
             showAll();
+            return START_STICKY;
+        }
+        if (intent != null && ACTION_OPEN_EDITOR.equals(intent.getAction())) {
+            if (!Settings.canDrawOverlays(this)) {
+                Toast.makeText(this, "需要悬浮窗权限才能编辑布局", Toast.LENGTH_LONG).show();
+                return START_STICKY;
+            }
+            openInlineEditor();
             return START_STICKY;
         }
         if (!Settings.canDrawOverlays(this)) {
@@ -167,16 +178,16 @@ public final class OverlayService extends Service {
     }
 
     private void showAll() {
-        if (suppressed || inlineEditor != null || windowManager == null
+        if (suppressed || editorOverlay != null || windowManager == null
                 || !Settings.canDrawOverlays(this)) {
             return;
         }
         removeAllWindows();
         addStageWindow();
-        HudLayout layout = HudRepository.loadLayout(this);
-        for (HudButton button : layout.buttons) {
-            addButtonWindow(button);
+        if (liveHud == null) {
+            liveHud = new AnlandHudLive(this, windowManager, this::openSettingsFromHud);
         }
+        liveHud.show();
         addSettingsBall();
     }
 
@@ -419,7 +430,7 @@ public final class OverlayService extends Service {
     }
 
     private void openInlineEditor() {
-        if (inlineEditor != null) {
+        if (editorOverlay != null) {
             return;
         }
         if (!Settings.canDrawOverlays(this)) {
@@ -430,20 +441,20 @@ public final class OverlayService extends Service {
             settingsDialog.dismiss();
             settingsDialog = null;
         }
-        if (inlineEditor != null) {
-            inlineEditor.dismiss(false);
-            inlineEditor = null;
+        if (liveHud != null) {
+            liveHud.hide();
         }
         removeAllWindows();
-        final HudEditorOverlay editor = new HudEditorOverlay(this, windowManager, () -> {
-            inlineEditor = null;
-            showAll();
-        });
-        inlineEditor = editor;
+        final AnlandHudEditorOverlay editor = new AnlandHudEditorOverlay(
+                this, windowManager, () -> {
+                    editorOverlay = null;
+                    showAll();
+                });
+        editorOverlay = editor;
         try {
             editor.show();
         } catch (Exception exception) {
-            inlineEditor = null;
+            editorOverlay = null;
             try {
                 editor.dismiss(false);
             } catch (Exception ignored) {
@@ -452,6 +463,16 @@ public final class OverlayService extends Service {
             showAll();
             Toast.makeText(this, "无法打开布局编辑器：" + exception.getMessage(),
                     Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void openSettingsFromHud() {
+        Intent intent = new Intent(this, MainActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(intent);
+        } catch (Exception ignored) {
+            // Settings remains reachable through the notification.
         }
     }
 
@@ -494,6 +515,9 @@ public final class OverlayService extends Service {
     }
 
     private void removeAllWindows() {
+        if (liveHud != null) {
+            liveHud.hide();
+        }
         if (ballView != null) {
             safeRemove(ballView);
             ballView = null;
@@ -517,9 +541,12 @@ public final class OverlayService extends Service {
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        if (inlineEditor != null) {
-            inlineEditor.onConfigurationChanged();
+        if (editorOverlay != null) {
+            editorOverlay.onConfigurationChanged(newConfig);
         } else if (!suppressed) {
+            if (liveHud != null) {
+                liveHud.onConfigurationChanged();
+            }
             showAll();
         }
     }
@@ -535,9 +562,9 @@ public final class OverlayService extends Service {
             settingsDialog.dismiss();
             settingsDialog = null;
         }
-        if (inlineEditor != null) {
-            inlineEditor.dismiss(false);
-            inlineEditor = null;
+        if (editorOverlay != null) {
+            editorOverlay.dismiss(false);
+            editorOverlay = null;
         }
         removeAllWindows();
         RootInput.get(this).shutdown();
