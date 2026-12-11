@@ -48,8 +48,8 @@
 ### 与原版 Anland 的差异
 
 - Anland 的 Linux 桌面投影、外部显示器层、定制虚拟键盘/键盘翼设置不属于“浮动控件”本身，本应用未打包这些桌面/键盘子系统。
-- 作为独立 Root 应用，HUD 的系统动作（按键、组合键、文本、鼠标按钮、滚动、设置、布局切换）通过 `/dev/input` 注入或 root shell 实现；不连接 Anland daemon。
-- 由于手机通常没有真实鼠标设备，TrackPoint / 触摸板产生的 `EV_REL` 事件在部分机型上可能不会移动系统指针；按键与点击事件仍会按 evdev 写入。
+- 作为独立 Root 应用，HUD 的按键、组合键、鼠标移动、点击和滚轮通过 **uinput 虚拟 HID 键盘/鼠标** 注入，Android 会把它们识别为外接键鼠；不连接 Anland daemon。
+- 若设备的 `/dev/uinput` 被内核或 SELinux 禁用，helper 会自动回退到直接写 `/dev/input/event0-8`，此时触摸板/指针可能不可用。
 
 ### 设置悬浮球菜单
 
@@ -102,20 +102,21 @@
 
 保存后会重启 root 注入进程。命令不能包含换行。
 
-### Root 直接写入输入设备
+### Root 模拟 HID 键鼠
 
-App 通过配置的 su 启动一个极小的 root 原生进程 `libfkinject.so`：
+App 通过配置的 su 启动一个 root 原生进程 `libfkinject.so`：
 
-```c
-// 打开 /dev/input/event0 ... event8
-// 写入 struct input_event（EV_KEY + SYN_REPORT）
-```
-
-- 这个 helper 由 CMake 构建为 **PIE 可执行文件**，命名为 `libfkinject.so`，由 Android 打包器解压到 `nativeLibraryDir`，从而可以被 `su -c` 直接执行（与 Anland 的 `libfdhelper.so` 做法一致）。
-- 每个按键动作会向 `/dev/input/event0` 至 `/dev/input/event8` **全部写入**；内核会忽略设备不支持的键值，因此不需要在应用里猜测触摸屏/键盘节点。
-- 鼠标/触摸板动作写入 `EV_REL`（移动、滚轮、横向滚轮），鼠标按键使用 `EV_KEY`。
-- 如果原生 helper 无法执行，会自动回退到 `su -c` + Android `sendevent` 循环，仍然直接写这 9 个 event 节点。
-- 组合键支持按下顺序和反序释放。
+- 打开 `/dev/uinput`，创建两个真实的 Linux 输入设备：
+  - **Floating Keyboard Virtual HID Keyboard**：暴露完整按键范围，用于普通按键、组合键、返回/主页/音量等系统键。
+  - **Floating Keyboard Virtual Mouse**：暴露 `REL_X/REL_Y/REL_WHEEL/REL_HWHEEL` 与左右中键，用于 TrackPoint、触摸板、滚动条、鼠标点击。
+- Android 的 `InputReader` 会把它们当作外接 USB 键鼠。因此：
+  - 触摸板拖动会移动系统鼠标指针
+  - 左键点击会点击指针所在位置
+  - 滚轮/横向滚轮会滚动
+  - 字母等物理键盘不支持按键也能正常发送
+- helper 由 CMake 构建为 PIE 可执行文件，命名为 `libfkinject.so`，被 Android 解压到 `nativeLibraryDir` 后由 `su -c` 执行。
+- 如果 uinput 创建失败，自动回退为直接写 `/dev/input/event0-8`（原有方式）。这种情况下触摸板/指针可能无效，但硬件键盘支持的按键仍可用。
+- 鼠标移动做了小数累积，避免触摸板微小位移因取整丢失。
 - 文本动作通过 root `input text` 发送；自定义 Shell 动作在 root helper 内执行。
 
 > **注意**：直接写 evdev 的按键是否能被系统消费，取决于具体设备内核的输入能力与 key layout。例如没有键盘能力的触摸屏会忽略字母键；这是 Linux 输入子系统的限制。应用的返回、主页、音量、方向等默认动作在大多数手机上可用。请只在你自己拥有或获授权调试的设备上使用 Root 功能。
