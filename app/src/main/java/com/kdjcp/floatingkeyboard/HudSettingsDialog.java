@@ -2,6 +2,7 @@ package com.kdjcp.floatingkeyboard;
 
 import android.app.Dialog;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.text.InputType;
@@ -13,6 +14,7 @@ import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -27,6 +29,8 @@ public final class HudSettingsDialog {
         void onImportLayout();
 
         void onSuChanged(String su);
+
+        void onBallSizeChanged(float scale);
     }
 
     private final Context context;
@@ -113,6 +117,59 @@ public final class HudSettingsDialog {
                     showSuDialog();
                 }));
 
+        LinearLayout sizeBox = new LinearLayout(context);
+        sizeBox.setOrientation(LinearLayout.VERTICAL);
+        sizeBox.setPadding(dp(10), dp(8), dp(10), dp(4));
+        sizeBox.setBackground(Ui.rounded(context, 12, 0x0AFFFFFF, 1, 0x14FFFFFF));
+        LinearLayout.LayoutParams sizeBoxParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        sizeBoxParams.topMargin = dp(6);
+        panel.addView(sizeBox, sizeBoxParams);
+
+        LinearLayout sizeTitleRow = new LinearLayout(context);
+        sizeTitleRow.setOrientation(LinearLayout.HORIZONTAL);
+        sizeTitleRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView sizeTitle = Ui.text(context, "悬浮球大小", 12, Ui.TEXT, true);
+        sizeTitleRow.addView(sizeTitle, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        final float[] currentScale = {HudRepository.getBallScale(context)};
+        TextView sizeValue = Ui.text(context,
+                Math.round(currentScale[0] * 100f) + "%", 11, Ui.ACCENT, true);
+        sizeValue.setGravity(Gravity.END);
+        sizeTitleRow.addView(sizeValue);
+        sizeBox.addView(sizeTitleRow);
+
+        SeekBar sizeBar = new SeekBar(context);
+        sizeBar.setMax(130);
+        sizeBar.setProgress(Math.round(currentScale[0] * 100f) - 20);
+        sizeBar.setProgressTintList(ColorStateList.valueOf(Ui.ACCENT));
+        sizeBar.setThumbTintList(ColorStateList.valueOf(Ui.ACCENT));
+        sizeBar.setProgressBackgroundTintList(ColorStateList.valueOf(0x33FFFFFF));
+        sizeBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                float scale = (progress + 20) / 100f;
+                currentScale[0] = scale;
+                sizeValue.setText(Math.round(scale * 100f) + "%");
+                if (fromUser) {
+                    HudRepository.setBallScale(context, scale);
+                    listener.onBallSizeChanged(scale);
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+            }
+        });
+        LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(34));
+        barParams.topMargin = dp(1);
+        sizeBox.addView(sizeBar, barParams);
+
         TextView cancel = Ui.text(context, context.getString(R.string.cancel), 13,
                 Ui.TEXT_MUTED, true);
         cancel.setGravity(Gravity.CENTER);
@@ -124,7 +181,7 @@ public final class HudSettingsDialog {
         cancelParams.topMargin = dp(10);
         panel.addView(cancel, cancelParams);
 
-        TextView footer = Ui.text(context, "v1.0 · /dev/input/event0-8 · Anland HUD",
+        TextView footer = Ui.text(context, "v1.1 · /dev/input/event0-8 · Anland HUD",
                 10, 0xFF6F6B7A, false);
         footer.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams footerParams = new LinearLayout.LayoutParams(

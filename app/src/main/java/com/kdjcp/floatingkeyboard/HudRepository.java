@@ -13,13 +13,19 @@ public final class HudRepository {
     public static final String KEY_SU = "su_command";
     public static final String KEY_BALL_X = "ball_x_pct";
     public static final String KEY_BALL_Y = "ball_y_pct";
+    public static final String KEY_BALL_SCALE = "ball_scale";
     public static final String KEY_OVERLAY_ENABLED = "overlay_enabled";
 
     public static final String ACTION_LAYOUT_CHANGED =
             "com.kdjcp.floatingkeyboard.ACTION_LAYOUT_CHANGED";
     public static final String ACTION_UI_VISIBILITY =
             "com.kdjcp.floatingkeyboard.ACTION_UI_VISIBILITY";
+    public static final String ACTION_BALL_SIZE_CHANGED =
+            "com.kdjcp.floatingkeyboard.ACTION_BALL_SIZE_CHANGED";
     public static final String EXTRA_VISIBLE = "visible";
+    public static final float BALL_SCALE_MIN = 0.20f;
+    public static final float BALL_SCALE_MAX = 1.50f;
+    public static final float BALL_SCALE_DEFAULT = 1.00f;
 
     private HudRepository() {
     }
@@ -75,6 +81,22 @@ public final class HudRepository {
                 .putFloat(KEY_BALL_X, HudButton.clamp(x, 0.03f, 0.97f))
                 .putFloat(KEY_BALL_Y, HudButton.clamp(y, 0.03f, 0.97f))
                 .apply();
+    }
+
+    public static float getBallScale(Context context) {
+        float value = prefs(context).getFloat(KEY_BALL_SCALE, BALL_SCALE_DEFAULT);
+        return Math.max(BALL_SCALE_MIN, Math.min(BALL_SCALE_MAX, value));
+    }
+
+    public static void setBallScale(Context context, float scale) {
+        float clamped = Math.max(BALL_SCALE_MIN, Math.min(BALL_SCALE_MAX, scale));
+        prefs(context).edit().putFloat(KEY_BALL_SCALE, clamped).apply();
+    }
+
+    public static void notifyBallSizeChanged(Context context) {
+        Intent intent = new Intent(ACTION_BALL_SIZE_CHANGED);
+        intent.setPackage(context.getPackageName());
+        context.sendBroadcast(intent);
     }
 
     public static boolean isOverlayEnabled(Context context) {

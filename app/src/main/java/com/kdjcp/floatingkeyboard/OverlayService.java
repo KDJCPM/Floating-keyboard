@@ -46,7 +46,9 @@ public final class OverlayService extends Service {
     private final List<View> attachedViews = new ArrayList<>();
     private View stageView;
     private View ballView;
+    private WindowManager.LayoutParams ballParams;
     private HudSettingsDialog settingsDialog;
+    private HudEditorOverlay inlineEditor;
     private boolean suppressed;
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
@@ -56,11 +58,13 @@ public final class OverlayService extends Service {
                 return;
             }
             if (HudRepository.ACTION_LAYOUT_CHANGED.equals(intent.getAction())) {
-                if (!suppressed) {
+                if (!suppressed && inlineEditor == null) {
                     showAll();
                 }
             } else if (HudRepository.ACTION_UI_VISIBILITY.equals(intent.getAction())) {
                 setSuppressed(!intent.getBooleanExtra(HudRepository.EXTRA_VISIBLE, true));
+            } else if (HudRepository.ACTION_BALL_SIZE_CHANGED.equals(intent.getAction())) {
+                updateBallSize(HudRepository.getBallScale(OverlayService.this));
             }
         }
     };
@@ -142,6 +146,7 @@ public final class OverlayService extends Service {
         IntentFilter filter = new IntentFilter();
         filter.addAction(HudRepository.ACTION_LAYOUT_CHANGED);
         filter.addAction(HudRepository.ACTION_UI_VISIBILITY);
+        filter.addAction(HudRepository.ACTION_BALL_SIZE_CHANGED);
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
         } else {
@@ -162,7 +167,8 @@ public final class OverlayService extends Service {
     }
 
     private void showAll() {
-        if (suppressed || windowManager == null || !Settings.canDrawOverlays(this)) {
+        if (suppressed || inlineEditor != null || windowManager == null
+                || !Settings.canDrawOverlays(this)) {
             return;
         }
         removeAllWindows();
@@ -272,8 +278,9 @@ public final class OverlayService extends Service {
     private void addSettingsBall() {
         final FloatingBallView ball = new FloatingBallView(this);
         ball.setContentDescription("设置");
-        int size = Ui.dp(this, 58);
-        WindowManager.LayoutParams params = baseParams(size, size);
+        float scale = HudRepository.getBallScale(this);
+        int size = Math.max(1, Math.round(Ui.dp(this, 58) * scale));
+        final WindowManager.LayoutParams params = baseParams(size, size);
         params.x = Math.round(HudRepository.getBallX(this) * Ui.screenWidth(this) - size / 2f);
         params.y = Math.round(HudRepository.getBallY(this) * Ui.screenHeight(this) - size / 2f);
         clampToScreen(params, size, size);
@@ -304,7 +311,7 @@ public final class OverlayService extends Service {
                     if (dragging[0]) {
                         params.x = downPos[0] + Math.round(dx);
                         params.y = downPos[1] + Math.round(dy);
-                        clampToScreen(params, size, size);
+                        clampToScreen(params, params.width, params.height);
                         try {
                             windowManager.updateViewLayout(ball, params);
                         } catch (Exception ignored) {
@@ -316,9 +323,7 @@ public final class OverlayService extends Service {
                     ball.animate().scaleX(1f).scaleY(1f).setDuration(100).start();
                     ball.setDragging(false);
                     if (dragging[0]) {
-                        HudRepository.saveBallPosition(this,
-                                (params.x + size / 2f) / Math.max(1f, Ui.screenWidth(this)),
-                                (params.y + size / 2f) / Math.max(1f, Ui.screenHeight(this)));
+                        saveBallCenter(params);
                     } else {
                         openSettingsDialog();
                     }
@@ -327,9 +332,7 @@ public final class OverlayService extends Service {
                     ball.animate().scaleX(1f).scaleY(1f).setDuration(100).start();
                     ball.setDragging(false);
                     if (dragging[0]) {
-                        HudRepository.saveBallPosition(this,
-                                (params.x + size / 2f) / Math.max(1f, Ui.screenWidth(this)),
-                                (params.y + size / 2f) / Math.max(1f, Ui.screenHeight(this)));
+                        saveBallCenter(params);
                     }
                     return true;
                 default:
@@ -341,9 +344,39 @@ public final class OverlayService extends Service {
             windowManager.addView(ball, params);
             attachedViews.add(ball);
             ballView = ball;
+            ballParams = params;
         } catch (Exception exception) {
             ballView = null;
+            ballParams = null;
             Toast.makeText(this, "无法添加设置悬浮球", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void saveBallCenter(WindowManager.LayoutParams params) {
+        HudRepository.saveBallPosition(this,
+                (params.x + params.width / 2f) / Math.max(1f, Ui.screenWidth(this)),
+                (params.y + params.height / 2f) / Math.max(1f, Ui.screenHeight(this)));
+    }
+
+    private void updateBallSize(float scale) {
+        if (ballView == null || ballParams == null) {
+            return;
+        }
+        int newSize = Math.max(1, Math.round(Ui.dp(this, 58) * scale));
+        if (ballParams.width == newSize && ballParams.height == newSize) {
+            return;
+        }
+        int centerX = ballParams.x + ballParams.width / 2;
+        int centerY = ballParams.y + ballParams.height / 2;
+        ballParams.width = newSize;
+        ballParams.height = newSize;
+        ballParams.x = centerX - newSize / 2;
+        ballParams.y = centerY - newSize / 2;
+        clampToScreen(ballParams, newSize, newSize);
+        try {
+            windowManager.updateViewLayout(ballView, ballParams);
+        } catch (Exception ignored) {
+            // Removed already.
         }
     }
 
@@ -355,7 +388,7 @@ public final class OverlayService extends Service {
             @Override
             public void onEditLayout() {
                 settingsDialog = null;
-                launchScreen(new Intent(OverlayService.this, HudEditorActivity.class));
+                openInlineEditor();
             }
 
             @Override
@@ -375,9 +408,51 @@ public final class OverlayService extends Service {
                 settingsDialog = null;
                 RootInput.get(OverlayService.this).restart(su);
             }
+
+            @Override
+            public void onBallSizeChanged(float scale) {
+                updateBallSize(scale);
+            }
         });
         settingsDialog.setOnDismiss(() -> settingsDialog = null);
         settingsDialog.show();
+    }
+
+    private void openInlineEditor() {
+        if (inlineEditor != null) {
+            return;
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, "需要悬浮窗权限才能编辑布局", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (settingsDialog != null) {
+            settingsDialog.dismiss();
+            settingsDialog = null;
+        }
+        if (inlineEditor != null) {
+            inlineEditor.dismiss(false);
+            inlineEditor = null;
+        }
+        removeAllWindows();
+        final HudEditorOverlay editor = new HudEditorOverlay(this, windowManager, () -> {
+            inlineEditor = null;
+            showAll();
+        });
+        inlineEditor = editor;
+        try {
+            editor.show();
+        } catch (Exception exception) {
+            inlineEditor = null;
+            try {
+                editor.dismiss(false);
+            } catch (Exception ignored) {
+                // Not attached.
+            }
+            showAll();
+            Toast.makeText(this, "无法打开布局编辑器：" + exception.getMessage(),
+                    Toast.LENGTH_LONG).show();
+        }
     }
 
     private void launchTransfer(String mode) {
@@ -423,6 +498,7 @@ public final class OverlayService extends Service {
             safeRemove(ballView);
             ballView = null;
         }
+        ballParams = null;
         for (int i = attachedViews.size() - 1; i >= 0; i--) {
             safeRemove(attachedViews.get(i));
         }
@@ -441,7 +517,9 @@ public final class OverlayService extends Service {
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        if (!suppressed) {
+        if (inlineEditor != null) {
+            inlineEditor.onConfigurationChanged();
+        } else if (!suppressed) {
             showAll();
         }
     }
@@ -456,6 +534,10 @@ public final class OverlayService extends Service {
         if (settingsDialog != null) {
             settingsDialog.dismiss();
             settingsDialog = null;
+        }
+        if (inlineEditor != null) {
+            inlineEditor.dismiss(false);
+            inlineEditor = null;
         }
         removeAllWindows();
         RootInput.get(this).shutdown();

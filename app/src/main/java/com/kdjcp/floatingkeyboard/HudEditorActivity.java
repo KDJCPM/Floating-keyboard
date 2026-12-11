@@ -772,8 +772,9 @@ public final class HudEditorActivity extends android.app.Activity {
                     startX = model.posXPercent;
                     startY = model.posYPercent;
                     moved = false;
-                    select(model, view);
+                    hideInspector();
                     view.setPressedState(true);
+                    view.bringToFront();
                     view.getParent().requestDisallowInterceptTouchEvent(true);
                     return true;
                 case MotionEvent.ACTION_MOVE:
@@ -792,6 +793,11 @@ public final class HudEditorActivity extends android.app.Activity {
                     }
                     return true;
                 case MotionEvent.ACTION_UP:
+                    view.setPressedState(false);
+                    if (!moved) {
+                        select(model, view);
+                    }
+                    return true;
                 case MotionEvent.ACTION_CANCEL:
                     view.setPressedState(false);
                     return true;

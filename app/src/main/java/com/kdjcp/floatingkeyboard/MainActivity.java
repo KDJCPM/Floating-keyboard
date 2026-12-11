@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -21,6 +22,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -171,6 +173,61 @@ public final class MainActivity extends android.app.Activity {
         detailParams.leftMargin = dp(14);
         detailParams.topMargin = dp(2);
         statusCard.addView(rootDetail, detailParams);
+
+        LinearLayout sizeCard = new LinearLayout(this);
+        sizeCard.setOrientation(LinearLayout.VERTICAL);
+        sizeCard.setPadding(dp(15), dp(13), dp(15), dp(7));
+        sizeCard.setBackground(Ui.rounded(this, 18, 0xE617171F, 1, 0x22FFFFFF));
+        LinearLayout.LayoutParams sizeCardParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        sizeCardParams.topMargin = dp(12);
+        content.addView(sizeCard, sizeCardParams);
+
+        LinearLayout sizeTitleRow = new LinearLayout(this);
+        sizeTitleRow.setOrientation(LinearLayout.HORIZONTAL);
+        sizeTitleRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView sizeTitle = Ui.text(this, "悬浮球大小", 12, Ui.TEXT, true);
+        sizeTitleRow.addView(sizeTitle, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        float initialScale = HudRepository.getBallScale(this);
+        TextView sizeValue = Ui.text(this, Math.round(initialScale * 100f) + "%",
+                11, Ui.ACCENT, true);
+        sizeValue.setGravity(Gravity.END);
+        sizeTitleRow.addView(sizeValue);
+        sizeCard.addView(sizeTitleRow);
+
+        SeekBar ballSizeBar = new SeekBar(this);
+        ballSizeBar.setMax(130);
+        ballSizeBar.setProgress(Math.round(initialScale * 100f) - 20);
+        ballSizeBar.setProgressTintList(ColorStateList.valueOf(Ui.ACCENT));
+        ballSizeBar.setThumbTintList(ColorStateList.valueOf(Ui.ACCENT));
+        ballSizeBar.setProgressBackgroundTintList(ColorStateList.valueOf(0x33FFFFFF));
+        ballSizeBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                float scale = (progress + 20) / 100f;
+                sizeValue.setText(Math.round(scale * 100f) + "%");
+                if (fromUser) {
+                    HudRepository.setBallScale(MainActivity.this, scale);
+                    HudRepository.notifyBallSizeChanged(MainActivity.this);
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+            }
+        });
+        LinearLayout.LayoutParams ballBarParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(34));
+        sizeCard.addView(ballSizeBar, ballBarParams);
+
+        TextView sizeHint = Ui.text(this, "20% – 150% · 默认 100%，拖动时实时更新悬浮球",
+                9, Ui.TEXT_MUTED, false);
+        sizeCard.addView(sizeHint);
 
         startButton = Ui.button(this, "启动全屏浮动键盘", Ui.ACCENT, 0xFF14141A, 14);
         startButton.setTextSize(14);
