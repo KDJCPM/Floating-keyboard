@@ -50,7 +50,6 @@ public final class AnlandHudEditorOverlay {
                         IntentLauncher.openSettings(context);
                     }
                 }));
-        this.hud.setEditMode(false);
         this.root.addView(hud, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
     }
