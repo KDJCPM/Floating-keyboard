@@ -3,6 +3,8 @@ set -euo pipefail
 
 PKG=com.kdjcp.floatingkeyboard
 APK=app/build/outputs/apk/debug/app-debug.apk
+mkdir -p smoke-artifacts
+trap 'adb logcat -d > smoke-artifacts/logcat.txt 2>/dev/null || true; cp /tmp/*.xml smoke-artifacts/ 2>/dev/null || true' EXIT
 
 dump() {
   local out="$1"
@@ -43,10 +45,11 @@ dump /tmp/anland-editor.xml
 if grep -q 'GOT IT' /tmp/anland-editor.xml; then tap_text /tmp/anland-editor.xml 'GOT IT'; sleep 1; dump /tmp/anland-editor.xml; fi
 
 # Anland's own editor toolbar.
-grep -q 'SAVE' /tmp/anland-editor.xml
-grep -q 'ADD' /tmp/anland-editor.xml
-grep -q 'LAYOUT' /tmp/anland-editor.xml
-grep -q 'EXIT' /tmp/anland-editor.xml
+echo "Checking Anland editor toolbar"
+grep -q 'SAVE' /tmp/anland-editor.xml || { echo 'SAVE missing'; exit 1; }
+grep -q 'ADD' /tmp/anland-editor.xml || { echo 'ADD missing'; exit 1; }
+grep -q 'LAYOUT' /tmp/anland-editor.xml || { echo 'LAYOUT missing'; exit 1; }
+grep -q 'EXIT' /tmp/anland-editor.xml || { echo 'EXIT missing'; exit 1; }
 
 # Add through Anland's exact Add Widget chooser.
 tap_text /tmp/anland-editor.xml 'ADD'
