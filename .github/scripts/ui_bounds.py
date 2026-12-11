@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 path, wanted = sys.argv[1], sys.argv[2]
 root = ET.parse(path).getroot()
 for node in root.iter("node"):
-    if node.get("text") == wanted:
+    if node.get("text") == wanted or node.get("content-desc") == wanted:
         bounds = node.get("bounds", "")
         nums = [int(value) for value in re.findall(r"-?\d+", bounds)]
         if len(nums) == 4:
