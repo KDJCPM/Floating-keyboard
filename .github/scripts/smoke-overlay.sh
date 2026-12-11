@@ -87,4 +87,17 @@ if grep -qE 'FATAL EXCEPTION|AndroidRuntime: Process: com.kdjcp' logcat.txt; the
   grep -A 80 -E 'FATAL EXCEPTION|AndroidRuntime' logcat.txt
   exit 1
 fi
+# Root-only native check: both virtual HID devices must be created by uinput.
+adb root >/dev/null 2>&1 || true
+adb wait-for-device
+unzip -p "$APK" lib/x86_64/libfkinject.so > /tmp/fkinject
+adb push /tmp/fkinject /data/local/tmp/fkinject >/dev/null
+adb shell chmod 755 /data/local/tmp/fkinject
+HID_READY=$(adb shell 'echo Q | /data/local/tmp/fkinject' 2>&1 | tr -d '\r')
+echo "$HID_READY"
+if ! echo "$HID_READY" | grep -qE 'READY [0-9]+ 1 1'; then
+  echo "VIRTUAL HID DEVICES NOT CREATED"
+  exit 1
+fi
+echo 'VIRTUAL HID SMOKE OK'
 echo 'ANLAND HUD EDITOR SMOKE OK'

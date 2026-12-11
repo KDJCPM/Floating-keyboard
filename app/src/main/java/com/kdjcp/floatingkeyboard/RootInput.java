@@ -45,6 +45,7 @@ public final class RootInput {
     private volatile boolean ready;
     private volatile boolean nativeMode;
     private volatile boolean virtualMouseReady;
+    private volatile boolean virtualKeyboardReady;
     private volatile int openedDevices;
     private volatile String statusText = "未连接";
     private volatile String activeSu = "su";
@@ -79,8 +80,8 @@ public final class RootInput {
             return "";
         }
         if (nativeMode) {
-            return "直接写入 event0-8 · 已打开 " + openedDevices + " 个节点"
-                    + (virtualMouseReady ? " · 虚拟鼠标已就绪" : " · 虚拟鼠标不可用");
+            return "虚拟 HID · 键盘" + (virtualKeyboardReady ? "已就绪" : "回退物理节点")
+                    + " / 鼠标" + (virtualMouseReady ? "已就绪" : "回退物理节点");
         }
         return "sendevent Shell 模式";
     }
@@ -122,6 +123,7 @@ public final class RootInput {
         ready = false;
         nativeMode = false;
         virtualMouseReady = false;
+        virtualKeyboardReady = false;
         openedDevices = 0;
         activeSu = su;
         statusText = "正在请求 Root…";
@@ -177,6 +179,7 @@ public final class RootInput {
                             String[] parts = line.trim().split("\\s+");
                             openedDevices = parts.length > 1 ? parseSafe(parts[1]) : 0;
                             virtualMouseReady = parts.length > 2 && parseSafe(parts[2]) == 1;
+                            virtualKeyboardReady = parts.length > 3 && parseSafe(parts[3]) == 1;
                             latch.countDown();
                         }
                     }
@@ -321,6 +324,10 @@ public final class RootInput {
 
     public boolean isVirtualMouseReady() {
         return virtualMouseReady;
+    }
+
+    public boolean isVirtualKeyboardReady() {
+        return virtualKeyboardReady;
     }
 
     public void injectScroll(int axis, float amount) {
