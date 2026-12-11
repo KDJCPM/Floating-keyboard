@@ -271,6 +271,7 @@ public final class OverlayService extends Service {
 
     private void addSettingsBall() {
         final FloatingBallView ball = new FloatingBallView(this);
+        ball.setContentDescription("设置");
         int size = Ui.dp(this, 58);
         WindowManager.LayoutParams params = baseParams(size, size);
         params.x = Math.round(HudRepository.getBallX(this) * Ui.screenWidth(this) - size / 2f);
