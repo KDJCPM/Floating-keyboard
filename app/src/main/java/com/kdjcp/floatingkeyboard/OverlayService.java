@@ -458,6 +458,7 @@ public final class OverlayService extends Service {
             settingsDialog = null;
         }
         removeAllWindows();
+        RootInput.get(this).shutdown();
         running = false;
         super.onDestroy();
     }

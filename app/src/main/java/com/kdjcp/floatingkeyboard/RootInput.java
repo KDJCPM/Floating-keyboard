@@ -398,6 +398,8 @@ public final class RootInput {
     }
 
     public void shutdown() {
+        ready = false;
+        statusText = "未连接";
         queue.execute(this::closeProcess);
     }
 

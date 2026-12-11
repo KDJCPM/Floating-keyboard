@@ -184,6 +184,7 @@ App 不申请网络权限，不上传布局或输入数据。
 ## 致谢与许可证
 
 - 浮动控件布局的交互与视觉参考：[SuperTurtleDev/anland](https://github.com/SuperTurtleDev/anland) `legacy` 分支（GPL-3.0），本仓库在其思路上重新实现了一个独立的轻量 HUD，而不是打包 Anland 桌面。
+- 导入的布局文件可能包含 **root Shell 命令**。只导入你信任的 JSON；从不可信来源导入等同于让该文件执行 root 命令。
 - 本仓库代码以 **GNU General Public License v3.0** 发布，详见 [LICENSE](LICENSE)。
 
 ---
