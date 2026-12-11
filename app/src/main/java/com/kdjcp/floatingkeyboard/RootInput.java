@@ -44,9 +44,12 @@ public final class RootInput {
     private BufferedWriter processInput;
     private volatile boolean ready;
     private volatile boolean nativeMode;
+    private volatile boolean virtualMouseReady;
     private volatile int openedDevices;
     private volatile String statusText = "未连接";
     private volatile String activeSu = "su";
+    private float mouseAccumX;
+    private float mouseAccumY;
 
     private RootInput(Context context) {
         this.appContext = context.getApplicationContext();
@@ -76,7 +79,8 @@ public final class RootInput {
             return "";
         }
         if (nativeMode) {
-            return "直接写入 event0-8 · 已打开 " + openedDevices + " 个节点";
+            return "直接写入 event0-8 · 已打开 " + openedDevices + " 个节点"
+                    + (virtualMouseReady ? " · 虚拟鼠标已就绪" : " · 虚拟鼠标不可用");
         }
         return "sendevent Shell 模式";
     }
@@ -117,6 +121,7 @@ public final class RootInput {
         closeProcess();
         ready = false;
         nativeMode = false;
+        virtualMouseReady = false;
         openedDevices = 0;
         activeSu = su;
         statusText = "正在请求 Root…";
@@ -171,6 +176,7 @@ public final class RootInput {
                         if (line.startsWith("READY")) {
                             String[] parts = line.trim().split("\\s+");
                             openedDevices = parts.length > 1 ? parseSafe(parts[1]) : 0;
+                            virtualMouseReady = parts.length > 2 && parseSafe(parts[2]) == 1;
                             latch.countDown();
                         }
                     }
@@ -278,10 +284,43 @@ public final class RootInput {
     }
 
     public void injectMouseMotion(float dx, float dy) {
-        int x = Math.round(dx);
-        int y = Math.round(dy);
-        if (x != 0) injectRelative(0, x); // REL_X
-        if (y != 0) injectRelative(1, y); // REL_Y
+        int x;
+        int y;
+        synchronized (this) {
+            mouseAccumX += dx;
+            mouseAccumY += dy;
+            x = (int) mouseAccumX;
+            y = (int) mouseAccumY;
+            if (x != 0) mouseAccumX -= x;
+            if (y != 0) mouseAccumY -= y;
+        }
+        if (x == 0 && y == 0) {
+            return;
+        }
+        if (!ready) {
+            ensureStarted();
+        }
+        if (nativeMode) {
+            writeNative("M " + x + " " + y);
+        } else if (ready) {
+            if (x != 0) injectRelative(0, x);
+            if (y != 0) injectRelative(1, y);
+        }
+    }
+
+    public void injectMouseButton(int button, boolean down) {
+        if (!ready) {
+            ensureStarted();
+        }
+        if (nativeMode) {
+            writeNative("B " + button + " " + (down ? 1 : 0));
+        } else if (ready) {
+            injectKey(button, down);
+        }
+    }
+
+    public boolean isVirtualMouseReady() {
+        return virtualMouseReady;
     }
 
     public void injectScroll(int axis, float amount) {

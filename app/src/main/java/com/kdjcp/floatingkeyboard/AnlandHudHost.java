@@ -42,7 +42,7 @@ public final class AnlandHudHost implements HudOverlayView.HudHost {
 
     @Override
     public void sendMouseButton(int button, boolean pressed) {
-        RootInput.get(context).injectKey(button, pressed);
+        RootInput.get(context).injectMouseButton(button, pressed);
     }
 
     @Override

@@ -7,6 +7,8 @@
  *
  *   K <evdev-code> <1|0>   key down/up, followed by SYN_REPORT
  *   R <evdev-code> <value> relative axis event, followed by SYN_REPORT
+ *   M <dx> <dy>            relative mouse movement in one report
+ *   B <btn-code> <1|0>     mouse button down/up
  *   C <shell-command>      run a root shell command
  *   Q                      quit
  *
@@ -16,10 +18,12 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/input.h>
+#include <linux/uinput.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/time.h>
 #include <unistd.h>
 
@@ -28,6 +32,7 @@
 
 static int fds[DEVICE_COUNT];
 static int fd_count = 0;
+static int mouse_fd = -1;
 
 static void write_event(int type, int code, int value) {
     struct input_event ev;
@@ -47,6 +52,102 @@ static void sync_event(void) {
     write_event(EV_SYN, SYN_REPORT, 0);
 }
 
+/*
+ * Android phones do not normally have a physical mouse device. Writing EV_REL
+ * to the touchscreen event nodes therefore does nothing. Create a virtual USB
+ * mouse through /dev/uinput so TrackPoint / Touchpad / scrollbars can actually
+ * move the system pointer. This is exactly how an external Bluetooth/USB mouse
+ * appears to Android's InputReader.
+ */
+static int create_virtual_mouse(void) {
+    int fd = open("/dev/uinput", O_WRONLY | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) {
+        // Some Android kernels build uinput as a loadable module.
+        int ignored = system("modprobe uinput >/dev/null 2>&1");
+        (void) ignored;
+        usleep(150000);
+        fd = open("/dev/uinput", O_WRONLY | O_NONBLOCK | O_CLOEXEC);
+    }
+    if (fd < 0) {
+        return -1;
+    }
+
+    ioctl(fd, UI_SET_EVBIT, EV_KEY);
+    ioctl(fd, UI_SET_KEYBIT, BTN_LEFT);
+    ioctl(fd, UI_SET_KEYBIT, BTN_RIGHT);
+    ioctl(fd, UI_SET_KEYBIT, BTN_MIDDLE);
+    ioctl(fd, UI_SET_EVBIT, EV_REL);
+    ioctl(fd, UI_SET_RELBIT, REL_X);
+    ioctl(fd, UI_SET_RELBIT, REL_Y);
+    ioctl(fd, UI_SET_RELBIT, REL_WHEEL);
+    ioctl(fd, UI_SET_RELBIT, REL_HWHEEL);
+
+    struct uinput_user_dev setup;
+    memset(&setup, 0, sizeof(setup));
+    snprintf(setup.name, UINPUT_MAX_NAME_SIZE, "Floating Keyboard Virtual Mouse");
+    setup.id.bustype = BUS_USB;
+    setup.id.vendor = 0x1209;
+    setup.id.product = 0x0001;
+    setup.id.version = 1;
+    if (write(fd, &setup, sizeof(setup)) != (ssize_t) sizeof(setup)) {
+        close(fd);
+        return -1;
+    }
+    if (ioctl(fd, UI_DEV_CREATE) < 0) {
+        close(fd);
+        return -1;
+    }
+    usleep(120000);
+    return fd;
+}
+
+static void write_mouse(int type, int code, int value) {
+    struct input_event ev;
+    memset(&ev, 0, sizeof(ev));
+    gettimeofday(&ev.time, NULL);
+    ev.type = (unsigned short) type;
+    ev.code = (unsigned short) code;
+    ev.value = value;
+    ssize_t ignored = write(mouse_fd, &ev, sizeof(ev));
+    (void) ignored;
+}
+
+static void sync_mouse(void) {
+    write_mouse(EV_SYN, SYN_REPORT, 0);
+}
+
+static void write_relative(int code, int value) {
+    if (mouse_fd >= 0) {
+        write_mouse(EV_REL, code, value);
+        sync_mouse();
+    } else {
+        write_event(EV_REL, code, value);
+        sync_event();
+    }
+}
+
+static void write_mouse_button(int code, int value) {
+    if (mouse_fd >= 0) {
+        write_mouse(EV_KEY, code, value ? 1 : 0);
+        sync_mouse();
+    } else {
+        write_event(EV_KEY, code, value ? 1 : 0);
+        sync_event();
+    }
+}
+
+static void move_mouse(int dx, int dy) {
+    if (mouse_fd >= 0) {
+        if (dx != 0) write_mouse(EV_REL, REL_X, dx);
+        if (dy != 0) write_mouse(EV_REL, REL_Y, dy);
+        sync_mouse();
+    } else {
+        if (dx != 0) write_event(EV_REL, REL_X, dx);
+        if (dy != 0) write_event(EV_REL, REL_Y, dy);
+        sync_event();
+    }
+}
+
 static void open_devices(void) {
     char path[64];
     for (int i = 0; i < DEVICE_COUNT; ++i) {
@@ -63,7 +164,8 @@ int main(void) {
     setvbuf(stdout, NULL, _IOLBF, 0);
 
     open_devices();
-    printf("READY %d\n", fd_count);
+    mouse_fd = create_virtual_mouse();
+    printf("READY %d %d\n", fd_count, mouse_fd >= 0 ? 1 : 0);
 
     char line[LINE_MAX_BYTES];
     while (fgets(line, sizeof(line), stdin) != NULL) {
@@ -87,8 +189,20 @@ int main(void) {
             int value = 0;
             if (sscanf(line + 1, "%d %d", &code, &value) == 2
                     && code >= 0 && code <= REL_MAX) {
-                write_event(EV_REL, code, value);
-                sync_event();
+                write_relative(code, value);
+            }
+        } else if (line[0] == 'M') {
+            int dx = 0;
+            int dy = 0;
+            if (sscanf(line + 1, "%d %d", &dx, &dy) == 2) {
+                move_mouse(dx, dy);
+            }
+        } else if (line[0] == 'B') {
+            int code = 0;
+            int value = 0;
+            if (sscanf(line + 1, "%d %d", &code, &value) == 2
+                    && code >= BTN_MOUSE && code <= BTN_JOYSTICK) {
+                write_mouse_button(code, value);
             }
         } else if (line[0] == 'S') {
             sync_event();
@@ -103,6 +217,10 @@ int main(void) {
 
     for (int i = 0; i < fd_count; ++i) {
         close(fds[i]);
+    }
+    if (mouse_fd >= 0) {
+        ioctl(mouse_fd, UI_DEV_DESTROY);
+        close(mouse_fd);
     }
     return 0;
 }
