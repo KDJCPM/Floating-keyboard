@@ -34,7 +34,7 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon assembleDebug
 
-      - name: Run editor on emulator
+      - name: Run overlay editor on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
@@ -43,15 +43,7 @@ jobs:
           profile: pixel_5
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: |
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb logcat -c
-            adb shell am start -W -n com.kdjcp.floatingkeyboard/.HudEditorActivity
-            sleep 6
-            adb shell pidof com.kdjcp.floatingkeyboard || true
-            adb logcat -d > logcat.txt
-            if grep -qE "FATAL EXCEPTION|AndroidRuntime: Process: com.kdjcp" logcat.txt; then echo "CRASH FOUND"; grep -A 60 -E "FATAL EXCEPTION|AndroidRuntime" logcat.txt; exit 1; fi
-            echo "NO JAVA CRASH"
+          script: bash .github/scripts/smoke-overlay.sh
 
       - name: Upload logcat
         if: always()
