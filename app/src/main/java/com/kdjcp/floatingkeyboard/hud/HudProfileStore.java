@@ -4,6 +4,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 
+import com.kdjcp.floatingkeyboard.HudRepository;
+
 /** Shared Anland-profile storage used by the editor overlay and live HUD. */
 public final class HudProfileStore {
     public static final String PROFILE_KEY = "hud_layout_profile_v2";
