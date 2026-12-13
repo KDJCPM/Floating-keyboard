@@ -102,12 +102,8 @@ public final class ComboBuilderView {
             mKeyLabels.add("F" + (i + 1));
         }
         // 6. Symbols (evdev scancodes)
-        int[] symCodes = new int[USBLayout.PUNCTUATION.length];
-        String[] symLabels = new String[USBLayout.PUNCTUATION.length];
-        for (int i = 0; i < symCodes.length; i++) {
-            symCodes[i] = USBLayout.PUNCTUATION[i][0];
-            symLabels[i] = USBLayout.PUNCTUATION[i][1];
-        }
+        int[] symCodes = USBLayout.PUNCTUATION_CODES;
+        String[] symLabels = USBLayout.PUNCTUATION_BASE;
         for (int i = 0; i < symCodes.length; i++) {
             mKeycodes.add(symCodes[i]);
             mKeyLabels.add(symLabels[i]);
