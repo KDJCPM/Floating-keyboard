@@ -1645,7 +1645,7 @@ public final class HudPropertyInspectorView extends LinearLayout {
             case 22: return "U"; case 23: return "I"; case 24: return "O"; case 25: return "P";
             case 30: return "A"; case 31: return "S"; case 32: return "D"; case 33: return "F";
             case 34: return "G"; case 35: return "H"; case 36: return "J"; case 37: return "K";
-            case 38: return "L"; case 39: return ";";
+            case 38: return "L";
             case 44: return "Z"; case 45: return "X"; case 46: return "C"; case 47: return "V";
             case 48: return "B"; case 49: return "N"; case 50: return "M";
             case 26: return "["; case 27: return "]";
