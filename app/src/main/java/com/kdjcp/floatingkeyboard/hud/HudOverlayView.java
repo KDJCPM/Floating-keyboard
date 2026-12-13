@@ -2340,6 +2340,10 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         } else if (HudAction.TYPE_MODIFIER.equals(action.type)) {
             toggleModifier(action.code);
         } else if (HudAction.TYPE_COMBO.equals(action.type)) {
+            // Every slot keeps its own side, so a combo built from CTRL (R)
+            // sends KEY_RIGHTCTRL. Modifier slots are released first so the
+            // letter is seen while the modifier is still down.
+            if (action.comboKeys.isEmpty()) return;
             for (int k : action.comboKeys) mHost.sendKey(0, k);
             postDelayed(() -> {
                 for (int i = action.comboKeys.size() - 1; i >= 0; i--) {

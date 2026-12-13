@@ -80,8 +80,8 @@ public final class RootInput {
             return "";
         }
         if (nativeMode) {
-            return "虚拟 HID · 键盘" + (virtualKeyboardReady ? "已就绪" : "回退物理节点")
-                    + " / 鼠标" + (virtualMouseReady ? "已就绪" : "回退物理节点");
+            return "虚拟 HID 键盘" + (virtualKeyboardReady ? "已就绪（含左右 Ctrl/Alt/Shift）" : "回退物理节点")
+                    + " · 鼠标" + (virtualMouseReady ? "已就绪" : "回退物理节点");
         }
         return "sendevent Shell 模式";
     }

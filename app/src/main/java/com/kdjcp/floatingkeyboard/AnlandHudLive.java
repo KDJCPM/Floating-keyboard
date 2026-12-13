@@ -263,7 +263,10 @@ public final class AnlandHudLive {
                 @Override
                 public void onButtonPress(HudButton button, boolean down) {
                     if (HudAction.TYPE_MODIFIER.equals(button.action.type)) {
+                        // Each side is its own evdev key: CTRL (L) and CTRL (R)
+                        // latch independently and the next key sees that side.
                         if (down) toggleModifier(button.action.code);
+                        else releaseModifierIfHeld(button.action.code);
                     } else if (HudAction.TYPE_KEY.equals(button.action.type)) {
                         if (button.action.code > 0) {
                             host.sendKey(down ? 0 : 1, button.action.code);
@@ -338,6 +341,14 @@ public final class AnlandHudLive {
         hidden = !hidden;
         HudProfileStore.setHudHidden(context, hidden);
         reload();
+    }
+
+    /** A modifier button that reports its release only clears its own side. */
+    private void releaseModifierIfHeld(int evdev) {
+        ModState state = modifiers.get(evdev);
+        if (state != null && state.active && !state.locked) {
+            state.active = false;
+        }
     }
 
     private void toggleModifier(int evdev) {
