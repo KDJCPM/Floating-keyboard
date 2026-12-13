@@ -2,12 +2,19 @@ name: Smoke test editor
 
 on:
   workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch or commit to test
+        required: false
+        default: main
 
 jobs:
   editor:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || 'main' }}
 
       - uses: actions/setup-java@v4
         with:
