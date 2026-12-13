@@ -123,6 +123,9 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
     private FrameLayout mFloatingContainer;
     private LinearLayout mTopToolbar;
     private InspectorLayerHost mInspectorLayer;
+    /** Widget currently under a finger while the inspector host owns the touch. */
+    private View mHostTouchTarget;
+    private View mTouchDownWidget;
     private HudPropertyInspectorView mInspectorView;
     private HudButton mInspectorSessionButton;
     private HudButton mInspectorOriginalButton;
@@ -1420,7 +1423,7 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         if (mIsEditMode) {
             // Exit preview on tap anywhere
             if (mInspectorView != null && mInspectorView.isPreviewing()) {
-                if (event.getAction() == MotionEvent.ACTION_UP) {
+                if (event.getAction() != MotionEvent.ACTION_DOWN) {
                     mInspectorView.exitPreview();
                 }
                 return true;
@@ -1785,6 +1788,8 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN: {
                     dragging[0] = false;
+                    mTouchDownRawX = rawX;
+                    mTouchDownRawY = rawY;
                     // Raise the dragged widget above its siblings. translationZ
                     // changes drawing order without touching the child index,
                     // which getSiblingBounds() relies on.
@@ -2222,9 +2227,9 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                 canvas.drawLine(0, y, w, y, mSelfGuidePaint);
             }
 
-            // 4. The selection frame, corner dots and the CUSTOM / COPY / DEL pill
-            // row are painted later, in drawSelectionChrome(), after every widget
-            // has been drawn, so neighbouring controls can never cover them.
+            // 4. The selection frame, corner dots and CUSTOM / COPY / DEL pills are
+            // painted by drawWidgetsWithChrome() after the widget layer, so no
+            // neighbouring control can cover them.
 
             if (mHost != null && mLayer != LAYER_PROJECTION) {
                 drawDaemonBanner(canvas, w, h, density);
@@ -2423,6 +2428,59 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         protected void dispatchDraw(Canvas canvas) {
             drawWidgetsWithChrome(canvas);
             super.dispatchDraw(canvas);
+        }
+
+        /**
+         * The host sits above the widget layer, so taps that miss the property
+         * inspector must still reach the widgets. Per-widget touch listeners
+         * cannot receive events outside their window, so the widget under the
+         * finger is resolved here and turned into a click on release. The
+         * event is always forwarded to the HUD overlay as well so canvas
+         * deselection and the CUSTOM / COPY / DEL pills keep working.
+         */
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent ev) {
+            if (mInspectorView != null && mInspectorView.getVisibility() == VISIBLE
+                    && mInspectorView.getParent() == this) {
+                float x = ev.getX();
+                float y = ev.getY();
+                if (x >= mInspectorView.getX() && x <= mInspectorView.getX() + mInspectorView.getWidth()
+                        && y >= mInspectorView.getY() && y <= mInspectorView.getY() + mInspectorView.getHeight()) {
+                    return super.dispatchTouchEvent(ev);
+                }
+            }
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    mHostTouchTarget = findControlAt(mFloatingContainer, ev.getX(), ev.getY());
+                    mTouchDownWidget = mHostTouchTarget;
+                    break;
+                case MotionEvent.ACTION_UP:
+                    View target = mHostTouchTarget;
+                    mHostTouchTarget = null;
+                    if (target != null && findControlAt(mFloatingContainer, ev.getX(), ev.getY()) != target) {
+                        target = null;
+                    }
+                    if (target == null && mInspectorView != null
+                            && mInspectorView.getVisibility() == VISIBLE
+                            && mSelectedButton != null
+                            && mTouchDownWidget == null
+                            && Math.hypot(ev.getX() - mTouchDownRawX, ev.getY() - mTouchDownRawY)
+                                    <= ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
+                        // Blank-canvas tap while the property panel is open:
+                        // close it so the canvas behaves like Anland's.
+                        selectButton(null, null);
+                        return true;
+                    }
+                    HudOverlayView.this.dispatchTouchEvent(ev);
+                    if (target != null) target.performClick();
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    mHostTouchTarget = null;
+                    break;
+                default:
+                    break;
+            }
+            return HudOverlayView.this.dispatchTouchEvent(ev);
         }
     }
 
