@@ -3,6 +3,8 @@ package com.kdjcp.floatingkeyboard;
 import android.content.Context;
 import android.util.Log;
 
+import com.kdjcp.floatingkeyboard.hid.HidKeyCodes;
+
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
