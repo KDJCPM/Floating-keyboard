@@ -450,6 +450,15 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         if (c != null) c.setTextColor(0xFFB3B3B3);
     }
 
+    /**
+     * Overlay windows only receive WindowInsets when the host asks for them.
+     * Floating-keyboard calls this right after showing the editor so the
+     * toolbar can be moved below the status bar.
+     */
+    public void refreshSystemInsets() {
+        requestApplyInsets();
+    }
+
     public void setEditMode(boolean editMode) {
         this.mIsEditMode = editMode;
         if (editMode) {
