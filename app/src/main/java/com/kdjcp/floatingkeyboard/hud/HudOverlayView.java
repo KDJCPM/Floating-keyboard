@@ -30,7 +30,9 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Root Overlay View managing Execution Mode and Fullscreen HUD Editor Mode (PUBG/FreeFire style).
@@ -185,6 +187,8 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         public void onButtonPress(HudButton btn, boolean isDown) {
             if (btn == null || (mIsEditMode && isDown)) return;
             if (HudAction.TYPE_MODIFIER.equals(btn.action.type)) {
+                // Tap toggles the latch; a button that reports hold/release
+                // (e.g. a long press cycle) simply releases its own side.
                 if (isDown) toggleModifier(btn.action.code);
             } else if (HudAction.TYPE_KEY.equals(btn.action.type)) {
                 if (mProjecting && mLayer == LAYER_PROJECTION) {
@@ -1551,6 +1555,12 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         if (mProjecting && mLayer == LAYER_PROJECTION) refreshProjectionHighlights();
     }
 
+    /**
+     * Ctrl / Alt / Shift / Super are separate keys on the left and the right.
+     * The latch therefore works per side, so "Ctrl (L)" and "Ctrl (R)" can be
+     * held independently and the next key reports the exact side that was
+     * pressed.
+     */
     private void toggleModifier(int evdev) {
         ModState state = mModifiers.get(evdev);
         if (state == null) {
@@ -1568,17 +1578,26 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         if (mProjecting && mLayer == LAYER_PROJECTION) refreshProjectionHighlights();
     }
 
+    /**
+     * Hold every latched modifier, run the action, then release. Each side is
+     * pressed with its own evdev code, so a combo bound to Ctrl (R) really
+     * sends KEY_RIGHTCTRL instead of the left one.
+     */
     private void sendWithModifiers(Runnable emit) {
         List<ModState> held = new ArrayList<>();
-        for (ModState m : mModifiers.values())
+        Set<Integer> pressed = new LinkedHashSet<>();
+        for (ModState m : mModifiers.values()) {
             if (m.active) held.add(m);
+            if (m.active) pressed.add(m.evdev);
+        }
 
-        for (ModState m : held) {
-            if (mHost != null) mHost.sendKey(0, m.evdev);
+        for (int code : pressed) {
+            if (mHost != null) mHost.sendKey(0, code);
         }
         emit.run();
-        for (int i = held.size() - 1; i >= 0; i--) {
-            if (mHost != null) mHost.sendKey(1, held.get(i).evdev);
+        List<Integer> ordered = new ArrayList<>(pressed);
+        for (int i = ordered.size() - 1; i >= 0; i--) {
+            if (mHost != null) mHost.sendKey(1, ordered.get(i));
         }
 
         // Auto-release modifiers that aren't locked

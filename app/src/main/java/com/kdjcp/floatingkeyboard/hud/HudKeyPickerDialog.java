@@ -428,11 +428,16 @@ public final class HudKeyPickerDialog {
     // switch tabs just to set an action on a swipe.
     private static List<KeyEntry> getModsAndSystemKeys(Context context) {
         List<KeyEntry> list = new ArrayList<>();
-        // Modifiers
-        list.add(new KeyEntry("SUPER", HudAction.modifier(125)));
-        list.add(new KeyEntry("CTRL", HudAction.modifier(29)));
-        list.add(new KeyEntry("ALT", HudAction.modifier(56)));
-        list.add(new KeyEntry("SHIFT", HudAction.modifier(42)));
+        // Modifiers are listed per side: PC players can hold left Ctrl and
+        // right Alt independently, and games read them as separate keys.
+        list.add(new KeyEntry("SHIFT (L)", HudAction.modifier(42)));
+        list.add(new KeyEntry("CTRL (L)", HudAction.modifier(29)));
+        list.add(new KeyEntry("ALT (L)", HudAction.modifier(56)));
+        list.add(new KeyEntry("SUPER (L)", HudAction.modifier(125)));
+        list.add(new KeyEntry("SHIFT (R)", HudAction.modifier(54)));
+        list.add(new KeyEntry("CTRL (R)", HudAction.modifier(97)));
+        list.add(new KeyEntry("ALT (R)", HudAction.modifier(100)));
+        list.add(new KeyEntry("SUPER (R)", HudAction.modifier(126)));
         // Common editing keys
         list.add(new KeyEntry("ESC", HudAction.key(1)));
         list.add(new KeyEntry("TAB", HudAction.key(15)));
@@ -467,7 +472,7 @@ public final class HudKeyPickerDialog {
 
     private static List<KeyEntry> getStandardKeys() {
         List<KeyEntry> list = new ArrayList<>();
-        // Letters A-Z
+        // Letters A-Z (press/release; Shift must be held separately)
         int[] letterCodes = {30, 48, 46, 32, 18, 33, 34, 35, 23, 36, 37, 38, 50, 49, 24, 25, 16, 19, 31, 20, 22, 47, 17, 45, 21, 44};
         for (int i = 0; i < 26; i++) {
             char ch = (char) ('A' + i);
@@ -505,10 +510,6 @@ public final class HudKeyPickerDialog {
         // ---- Editing / locking keys ----
         addKeys(list, new String[]{"INSERT", "MENU", "CAPS", "NUMLOCK", "PRTSC", "SCROLL", "PAUSE"},
                 new int[]{110, 139, 58, 69, 99, 70, 119});
-        // Right-hand modifiers, distinct from the generic ones in MODS & SYS.
-        list.add(new KeyEntry("SHIFT (R)", HudAction.modifier(54)));
-        list.add(new KeyEntry("CTRL (R)", HudAction.modifier(97)));
-        list.add(new KeyEntry("ALT (R)", HudAction.modifier(100)));
 
         // ---- Numeric keypad ----
         addKeys(list, new String[]{"KP0", "KP1", "KP2", "KP3", "KP4", "KP5", "KP6", "KP7", "KP8", "KP9"},
@@ -523,7 +524,7 @@ public final class HudKeyPickerDialog {
         return list;
     }
 
-    /** Build a two-key (modifier + key) combo action. */
+    /** Build a two-key (modifier + key) combo action, keeping the modifier side. */
     private static HudAction combo(int modifier, int key) {
         HudAction a = new HudAction();
         a.type = HudAction.TYPE_COMBO;

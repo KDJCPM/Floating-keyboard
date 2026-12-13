@@ -1609,11 +1609,15 @@ public final class HudPropertyInspectorView extends LinearLayout {
             case 14: return "BKSP";
             case 15: return "TAB";
             case 28: return "ENTER";
-            case 29: case 97: return "CTRL";
-            case 42: case 54: return "SHIFT";
-            case 56: case 100: return "ALT";
+            case 29: return "CTRL (L)";
+            case 97: return "CTRL (R)";
+            case 42: return "SHIFT (L)";
+            case 54: return "SHIFT (R)";
+            case 56: return "ALT (L)";
+            case 100: return "ALT (R)";
             case 57: return "SPACE";
-            case 125: case 126: return "SUPER";
+            case 125: return "SUPER (L)";
+            case 126: return "SUPER (R)";
             case 102: return "HOME";
             case 103: return "UP";
             case 104: return "PGUP";
@@ -1634,8 +1638,16 @@ public final class HudPropertyInspectorView extends LinearLayout {
             case 62: return "F4"; case 63: return "F5"; case 64: return "F6";
             case 65: return "F7"; case 66: return "F8"; case 67: return "F9";
             case 68: return "F10"; case 87: return "F11"; case 88: return "F12";
-            // Symbols
+            // Number row symbols and remaining punctuation
             case 12: return "-"; case 13: return "=";
+            case 16: return "Q"; case 17: return "W"; case 18: return "E";
+            case 19: return "R"; case 20: return "T"; case 21: return "Y";
+            case 22: return "U"; case 23: return "I"; case 24: return "O"; case 25: return "P";
+            case 30: return "A"; case 31: return "S"; case 32: return "D"; case 33: return "F";
+            case 34: return "G"; case 35: return "H"; case 36: return "J"; case 37: return "K";
+            case 38: return "L"; case 39: return ";";
+            case 44: return "Z"; case 45: return "X"; case 46: return "C"; case 47: return "V";
+            case 48: return "B"; case 49: return "N"; case 50: return "M";
             case 26: return "["; case 27: return "]";
             case 43: return "\\"; case 39: return ";";
             case 40: return "'"; case 41: return "`";

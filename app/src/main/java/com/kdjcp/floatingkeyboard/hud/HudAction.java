@@ -33,6 +33,14 @@ public final class HudAction {
         return a;
     }
 
+    /** Ctrl / Alt / Shift / Super press-and-release around the next key. */
+    public static boolean isModifierCode(int evdevCode) {
+        return evdevCode == 29 || evdevCode == 97   // Ctrl L / R
+                || evdevCode == 42 || evdevCode == 54   // Shift L / R
+                || evdevCode == 56 || evdevCode == 100  // Alt L / R
+                || evdevCode == 125 || evdevCode == 126; // Super L / R
+    }
+
     public static HudAction modifier(int evdevCode) {
         HudAction a = new HudAction();
         a.type = TYPE_MODIFIER;
