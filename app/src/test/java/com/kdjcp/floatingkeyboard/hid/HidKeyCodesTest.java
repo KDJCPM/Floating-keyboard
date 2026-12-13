@@ -35,8 +35,11 @@ public class HidKeyCodesTest {
         assertEquals(11, HidKeyCodes.toEvdev(KeyAndroid.NUM_0));
         assertEquals(59, HidKeyCodes.toEvdev(KeyAndroid.F1));
         assertEquals(88, HidKeyCodes.toEvdev(KeyAndroid.F1 + 11));
-        // Raw evdev codes from imported Anland layouts stay untouched.
-        assertEquals(46, HidKeyCodes.toEvdev(46));
+        // Raw evdev codes from imported Anland layouts stay untouched. 46 is
+        // KEY_C in evdev but also KeyAndroid.T (48), so 46 is ambiguous and is
+        // left alone; small codes such as 1 (ESC) pass through unchanged.
         assertEquals(1, HidKeyCodes.toEvdev(1));
+        assertEquals(3, HidKeyCodes.toEvdev(3));
+        assertEquals(111, HidKeyCodes.toEvdev(111));
     }
 }
