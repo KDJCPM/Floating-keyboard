@@ -28,6 +28,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class RootInput {
     private static final String TAG = "FloatingKeyboardRoot";
+    /** Highest event node seen on the reference device (event0..event8). */
     private static final int MAX_EVENT_NODE = 8;
     private static volatile RootInput instance;
 
@@ -80,10 +81,26 @@ public final class RootInput {
             return "";
         }
         if (nativeMode) {
-            return "虚拟 HID 键盘" + (virtualKeyboardReady ? "已就绪（含左右 Ctrl/Alt/Shift）" : "回退物理节点")
+            return "虚拟 HID 键盘" + (virtualKeyboardReady ? "已就绪（Generic.kl US 布局）" : "回退物理节点")
                     + " · 鼠标" + (virtualMouseReady ? "已就绪" : "回退物理节点");
         }
         return "sendevent Shell 模式";
+    }
+
+    /**
+     * One-line summary of the helper state. The reference device exposes eight
+     * system nodes (event0..event7) that carry almost no keyboard codes, plus
+     * event8 "uinput_nav" which Android maps through Generic.kl; the virtual
+     * keyboard created over uinput uses that same Generic.kl path.
+     */
+    private String statusLine() {
+        StringBuilder sb = new StringBuilder("虚拟 HID 键盘");
+        sb.append(virtualKeyboardReady ? "已就绪（Generic.kl）" : "不可用");
+        sb.append(" · 鼠标").append(virtualMouseReady ? "已就绪" : "不可用");
+        if (!virtualKeyboardReady) {
+            sb.append(" · 物理节点 ").append(openedDevices);
+        }
+        return sb.toString();
     }
 
     public void ensureStarted() {
@@ -131,7 +148,7 @@ public final class RootInput {
         String helper = resolveHelperPath();
         if (helper != null) {
             if (startNativeHelper(su, helper)) {
-                statusText = "Root 已连接 · " + openedDevices + " 个输入节点";
+                statusText = statusLine();
                 return;
             }
         }
@@ -176,10 +193,11 @@ public final class RootInput {
                     while ((line = reader.readLine()) != null) {
                         Log.d(TAG, "helper: " + line);
                         if (line.startsWith("READY")) {
+                            // READY <keyboard> <mouse> <fallback-fds>
                             String[] parts = line.trim().split("\\s+");
-                            openedDevices = parts.length > 1 ? parseSafe(parts[1]) : 0;
+                            virtualKeyboardReady = parts.length > 1 && parseSafe(parts[1]) == 1;
                             virtualMouseReady = parts.length > 2 && parseSafe(parts[2]) == 1;
-                            virtualKeyboardReady = parts.length > 3 && parseSafe(parts[3]) == 1;
+                            openedDevices = parts.length > 3 ? parseSafe(parts[3]) : 0;
                             latch.countDown();
                         }
                     }
@@ -197,7 +215,9 @@ public final class RootInput {
                     break;
                 }
             }
-            if (!started || openedDevices <= 0 || !candidate.isAlive()) {
+            // The helper is usable when it created the virtual keyboard (the
+            // Generic.kl path); the physical nodes are only a fallback.
+            if (!started || !candidate.isAlive() || (!virtualKeyboardReady && openedDevices <= 0)) {
                 candidate.destroyForcibly();
                 return false;
             }
@@ -349,7 +369,7 @@ public final class RootInput {
     }
 
     private static String buildRelativeCommand(int code, int value) {
-        return "for i in 0 1 2 3 4 5 6 7 8; do d=/dev/input/event$i; "
+        return "for d in /dev/input/event*; do "
                 + "[ -e \"$d\" ] || continue; "
                 + "/system/bin/sendevent \"$d\" 2 " + code + " " + value + "; "
                 + "/system/bin/sendevent \"$d\" 0 0 0; done";
@@ -394,7 +414,7 @@ public final class RootInput {
 
     private static String buildSendEventCommand(int[] codes, boolean down) {
         StringBuilder command = new StringBuilder();
-        command.append("for i in 0 1 2 3 4 5 6 7 8; do d=/dev/input/event$i; ")
+        command.append("for d in /dev/input/event*; do ")
                 .append("[ -e \"$d\" ] || continue; ");
         if (down) {
             for (int code : codes) {

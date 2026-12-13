@@ -144,6 +144,23 @@ App 通过配置的 su 启动一个 root 原生进程 `libfkinject.so`：
 
 ---
 
+## dev：按实测输入设备表调整注入方式
+
+现场采集的 `01_input_devices.txt`、`02_getevent_p.txt`、`03_dumpsys_input.txt`、`04_keylayout_listing.txt`、`05_all_keymap_files.txt` 显示：
+
+- `event0..event7` 是 gpio-keys / pmic 电源键 / 指纹 / 触摸屏 / 耳机插孔等系统节点，可用的键极少（`getevent -p` 里只有电源、音量、CAMERA、指纹等），触摸屏**没有** `ABS_MT_POSITION_X/Y`。
+- `event8` 的 `uinput_nav` 是键盘类设备（`EV=3`，`Classes: KEYBOARD | EXTERNAL`），由 Android 用 `Generic.kl` + `Generic.kcm`（完整 US PC 键盘映射）解析。
+- `Generic.kl`：字母 A..Z 是 evdev 30/48/46.. 等 QWERTY 码；`42/54` 为 SHIFT，`29/97` 为 CTRL 左右，`56/100` 为 ALT 左右；`Generic.kcm` 为 FULL 类型，Shift 产生大写与 `!@#$%^&*()_+{}|:"<>?~`。
+
+因此注入改为：
+
+1. 优先走 `/dev/uinput` 创建 `Floating Keyboard HID Keyboard`（全键位，bus 0x0003）与 `Floating Keyboard HID Mouse`（REL_X/Y/WHEEL/HWHEEL），由 `Generic.kl` / `Generic.kcm` 解析，键码就是表中的 Linux evdev 码。
+2. uinput 不可用时回退：扫描 `/dev/input/event*`（不再只写 0..8）广播事件，键码同样按 `Generic.kl`。
+3. 文本输入 `T <text>` 按 US 布局逐键发送，大写与 Shift 符号自动加 `KEY_LEFTSHIFT`。
+4. 助手启动行 `READY <keyboard> <mouse> <fallback-fds>`，状态栏显示「虚拟 HID 键盘已就绪（Generic.kl）」。
+
+键位（Layout 选择器）不变，仍是 Linux evdev 码，与 `getevent` / `Generic.kl` 一一对应。
+
 ## 截图/界面风格
 
 视觉取自 Anland legacy 的 HUD 风格：
