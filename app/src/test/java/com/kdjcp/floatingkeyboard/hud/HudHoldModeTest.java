@@ -11,6 +11,13 @@ public class HudHoldModeTest {
         HudButton button = new HudButton();
         button.action = HudAction.key(code);
         button.sendOnRelease = false;
+        // Every new button starts with the default swipe gestures bound.
+        button.popupAction = null;
+        button.longPressAction = null;
+        button.swipeLeftAction = null;
+        button.swipeRightAction = null;
+        button.swipeUpAction = null;
+        button.swipeDownAction = null;
         return button;
     }
 
@@ -21,9 +28,11 @@ public class HudHoldModeTest {
     }
 
     @Test
-    public void gestureButtonsStayTaps() {
-        HudButton button = key(30);
-        button.popupAction = HudAction.key(29);
+    public void keyWithSwipeDefaultsStaysTap() {
+        HudButton button = new HudButton();
+        button.action = HudAction.key(30);
+        // Swipe bindings are pre-filled by default, so the key keeps the tap
+        // style until the gestures are cleared or hold is requested explicitly.
         assertEquals(HudButtonPress.HOLD_NONE, button.resolveHoldMode());
     }
 
@@ -31,13 +40,19 @@ public class HudHoldModeTest {
     public void commandsAreTaps() {
         HudButton button = new HudButton();
         button.action = HudAction.system("open_settings");
+        button.popupAction = null;
+        button.longPressAction = null;
+        button.swipeLeftAction = null;
+        button.swipeRightAction = null;
+        button.swipeUpAction = null;
+        button.swipeDownAction = null;
         assertEquals(HudButtonPress.HOLD_NONE, button.resolveHoldMode());
     }
 
     @Test
-    public void explicitHoldOverrideAppliesToGestureButtons() {
-        HudButton button = key(30);
-        button.popupAction = HudAction.key(29);
+    public void explicitHoldAppliesToGestureKeys() {
+        HudButton button = new HudButton();
+        button.action = HudAction.key(30);
         button.holdMode = HudButton.HOLD_MODE_HOLD;
         assertEquals(HudButtonPress.HOLD_KEY, button.resolveHoldMode());
     }
@@ -48,5 +63,12 @@ public class HudHoldModeTest {
         button.action = HudAction.modifier(42);
         button.holdMode = HudButton.HOLD_MODE_MODIFIER_LATCH;
         assertEquals(HudButtonPress.HOLD_MODIFIER_LATCH, button.resolveHoldMode());
+    }
+
+    @Test
+    public void sendOnReleaseStaysTap() {
+        HudButton button = key(30);
+        button.sendOnRelease = true;
+        assertEquals(HudButtonPress.HOLD_NONE, button.resolveHoldMode());
     }
 }

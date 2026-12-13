@@ -276,10 +276,20 @@ public final class HudFreeformButtonView extends View {
      * Releases the key if this gesture holds it. {@code onRelease} sends the key
      * up through the normal listener path so modifiers and repeat stay correct.
      */
+    /**
+     * A press that turns into a swipe/popup gesture must not stay pressed: the
+     * key is released before the simulated tap runs.
+     */
+    private void releaseHeldKey() {
+        if (mPress.isHeld()) {
+            mPress.cancel();
+            if (mListener != null) mListener.onButtonPress(mModel, false);
+        }
+    }
+
     private void releaseHold(Runnable onRelease) {
-        boolean wasHeld = mPress.isHeld();
+        releaseHeldKey();
         mPress.cancel();
-        if (wasHeld && mListener != null) mListener.onButtonPress(mModel, false);
         if (onRelease != null) onRelease.run();
     }
 
