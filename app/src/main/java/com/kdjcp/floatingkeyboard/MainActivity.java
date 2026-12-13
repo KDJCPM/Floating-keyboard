@@ -72,6 +72,7 @@ public final class MainActivity extends android.app.Activity {
         super.onResume();
         handler.removeCallbacks(statusTick);
         handler.post(statusTick);
+        // Auto-start once per visit, unless the user pressed 退出.
         if (Settings.canDrawOverlays(this) && HudRepository.isOverlayEnabled(this)
                 && !autoStartAttempted) {
             autoStartAttempted = true;
@@ -252,8 +253,8 @@ public final class MainActivity extends android.app.Activity {
             refreshStatus();
             Toast.makeText(this, "浮动 HUD 已停止", Toast.LENGTH_SHORT).show();
         });
-        TextView edit = actionButton("编辑布局", R.drawable.ic_edit,
-                v -> openInlineEditor());
+        TextView edit = actionButton("打开/关闭视图", R.drawable.ic_eye,
+                v -> toggleView());
         stopButton.setLayoutParams(weightParams(1, dp(6)));
         edit.setLayoutParams(weightParams(1, 0));
         actionRow.addView(stopButton);
@@ -278,12 +279,20 @@ public final class MainActivity extends android.app.Activity {
         action2Params.topMargin = dp(10);
         content.addView(actionRow2, action2Params);
 
+        LinearLayout exitRow = new LinearLayout(this);
+        exitRow.setOrientation(LinearLayout.HORIZONTAL);
         TextView suButton = actionButton("自定义 su 命令 / 路径", R.drawable.ic_terminal,
                 v -> showSuDialog());
-        LinearLayout.LayoutParams suParams = new LinearLayout.LayoutParams(
+        suButton.setLayoutParams(weightParams(1, 0));
+        TextView exitButton = actionButton("退出", R.drawable.ic_exit, v -> exitFloatingKeyboard());
+        exitButton.setTextColor(Ui.DANGER);
+        exitButton.setLayoutParams(weightParams(0.55f, dp(8)));
+        exitRow.addView(suButton);
+        exitRow.addView(exitButton);
+        LinearLayout.LayoutParams exitRowParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        suParams.topMargin = dp(10);
-        content.addView(suButton, suParams);
+        exitRowParams.topMargin = dp(10);
+        content.addView(exitRow, exitRowParams);
 
         LinearLayout guideCard = new LinearLayout(this);
         guideCard.setOrientation(LinearLayout.VERTICAL);
@@ -403,6 +412,15 @@ public final class MainActivity extends android.app.Activity {
         stopButton.setAlpha(running ? 1f : 0.55f);
     }
 
+    /** "退出": stop the floating keyboard completely and close the orb. */
+    private void exitFloatingKeyboard() {
+        HudRepository.setOverlayEnabled(this, false);
+        stopService(new Intent(this, OverlayService.class));
+        OverlayService.running = false;
+        refreshStatus();
+        Toast.makeText(this, "已退出浮动键盘，悬浮球已关闭", Toast.LENGTH_SHORT).show();
+    }
+
     private void startOverlay(boolean userInitiated) {
         HudRepository.setOverlayEnabled(this, true);
         RootInput.get(this).ensureStarted();
@@ -433,6 +451,26 @@ public final class MainActivity extends android.app.Activity {
             } catch (Exception ignored) {
                 // Device without an overlay settings screen.
             }
+        }
+    }
+
+    /** Open/close the floating controls; the settings orb is kept. */
+    private void toggleView() {
+        if (!OverlayService.running) {
+            startOverlay(true);
+            return;
+        }
+        Intent intent = new Intent(this, OverlayService.class);
+        intent.setAction(OverlayService.ACTION_TOGGLE_VIEW);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent);
+            } else {
+                startService(intent);
+            }
+        } catch (Exception exception) {
+            Toast.makeText(this, "无法切换视图：" + exception.getMessage(),
+                    Toast.LENGTH_LONG).show();
         }
     }
 

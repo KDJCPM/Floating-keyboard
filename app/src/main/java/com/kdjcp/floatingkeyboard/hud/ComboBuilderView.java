@@ -35,13 +35,21 @@ public final class ComboBuilderView {
     // The keycode -> human label map. We keep it tiny on purpose: the
     // builder is a fallback for the predefined macros in
     // HudKeyPickerDialog, so the common keys are enough.
+    // Left and right variants are separate keys, so a combo can require
+    // KEY_RIGHTCTRL or KEY_LEFTALT specifically.
     private static final int[] MODIFIER_CODES = {
-            29,   // CTRL
-            56,   // ALT
-            125,  // SUPER
-            42,   // SHIFT
+            29,   // CTRL (L)
+            56,   // ALT (L)
+            125,  // SUPER (L)
+            42,   // SHIFT (L)
+            97,   // CTRL (R)
+            100,  // ALT (R)
+            126,  // SUPER (R)
+            54,   // SHIFT (R)
     };
-    private static final String[] MODIFIER_LABELS = {"CTRL", "ALT", "SUPER", "SHIFT"};
+    private static final String[] MODIFIER_LABELS = {
+            "CTRL (L)", "ALT (L)", "SUPER (L)", "SHIFT (L)",
+            "CTRL (R)", "ALT (R)", "SUPER (R)", "SHIFT (R)"};
 
     private final int[] mSlotCodes = new int[MAX_SLOTS];
     private int mActiveSlot = 0;
@@ -54,7 +62,7 @@ public final class ComboBuilderView {
     private final List<String> mKeyLabels = new ArrayList<>();
 
     public ComboBuilderView() {
-        // 0. Modifiers (CTRL, ALT, SUPER, SHIFT) - included in normal grid!
+        // 0. Modifiers per side (SHIFT/CTRL/ALT/SUPER L and R) - first grid rows.
         for (int m = 0; m < MODIFIER_CODES.length; m++) {
             final int code = MODIFIER_CODES[m];
             final String lbl = MODIFIER_LABELS[m];

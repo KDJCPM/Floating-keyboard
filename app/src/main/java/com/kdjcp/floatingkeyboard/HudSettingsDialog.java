@@ -31,6 +31,14 @@ public final class HudSettingsDialog {
         void onSuChanged(String su);
 
         void onBallSizeChanged(float scale);
+
+        /** Toggle the HUD controls; the settings orb stays visible. */
+        void onToggleView();
+
+        boolean isViewHidden();
+
+        /** Stop the floating keyboard and close the orb. */
+        void onExit();
     }
 
     private final Context context;
@@ -101,6 +109,11 @@ public final class HudSettingsDialog {
                     dialog.dismiss();
                     listener.onEditLayout();
                 }));
+        panel.addView(row(R.drawable.ic_eye,
+                listener.isViewHidden() ? "打开视图" : "关闭视图",
+                listener.isViewHidden() ? "重新显示浮动键盘控件" : "隐藏控件，仅保留悬浮球", () -> {
+                    listener.onToggleView();
+                }));
         panel.addView(row(R.drawable.ic_export, context.getString(R.string.menu_export),
                 "保存为 JSON 布局文件", () -> {
                     dialog.dismiss();
@@ -169,6 +182,21 @@ public final class HudSettingsDialog {
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(34));
         barParams.topMargin = dp(1);
         sizeBox.addView(sizeBar, barParams);
+
+        TextView exit = Ui.text(context, "退出", 13, Ui.DANGER, true);
+        exit.setGravity(Gravity.CENTER);
+        exit.setCompoundDrawablePadding(dp(8));
+        exit.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_exit, 0, 0, 0);
+        exit.setPadding(0, dp(12), 0, dp(12));
+        exit.setBackground(Ui.ripple(context, 12, 0x22F38BA8, 0x33F38BA8, 1, 0x66F38BA8));
+        exit.setOnClickListener(v -> {
+            dialog.dismiss();
+            listener.onExit();
+        });
+        LinearLayout.LayoutParams exitParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(44));
+        exitParams.topMargin = dp(10);
+        panel.addView(exit, exitParams);
 
         TextView cancel = Ui.text(context, context.getString(R.string.cancel), 13,
                 Ui.TEXT_MUTED, true);

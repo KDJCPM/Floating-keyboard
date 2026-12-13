@@ -37,6 +37,8 @@ H=$(echo "$SIZE" | awk '{print $2}')
 adb shell input tap $((W * 90 / 100)) $((H * 145 / 1000))
 sleep 2
 dump /tmp/ball-menu.xml
+grep -q '关闭视图' /tmp/ball-menu.xml
+grep -q '退出' /tmp/ball-menu.xml
 tap_text /tmp/ball-menu.xml '编辑浮动控件布局'
 sleep 3
 dump /tmp/anland-editor.xml

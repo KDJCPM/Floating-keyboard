@@ -36,6 +36,7 @@ public final class OverlayService extends Service {
     public static final String ACTION_STOP = "com.kdjcp.floatingkeyboard.STOP";
     public static final String ACTION_REFRESH = "com.kdjcp.floatingkeyboard.REFRESH";
     public static final String ACTION_OPEN_EDITOR = "com.kdjcp.floatingkeyboard.OPEN_EDITOR";
+    public static final String ACTION_TOGGLE_VIEW = "com.kdjcp.floatingkeyboard.TOGGLE_VIEW";
     public static final String EXTRA_TRANSFER_MODE = "transfer_mode";
     public static final String TRANSFER_EXPORT = "export";
     public static final String TRANSFER_IMPORT = "import";
@@ -52,6 +53,10 @@ public final class OverlayService extends Service {
     private AnlandHudLive liveHud;
     private AnlandHudEditorOverlay editorOverlay;
     private boolean suppressed;
+    /** "打开/关闭视图": hides the HUD controls but keeps the settings orb. */
+    private static volatile boolean sControlsHidden;
+
+    private boolean controlsHidden = sControlsHidden;
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override
@@ -81,7 +86,8 @@ public final class OverlayService extends Service {
         registerOverlayReceiver();
         RootInput.get(this).ensureStarted();
         liveHud = new AnlandHudLive(this, windowManager, this::openSettingsFromHud);
-        showAll();
+        // onStartCommand renders: it knows whether the user left the view
+        // closed, in which case only the orb comes back.
     }
 
     @Override
@@ -90,8 +96,23 @@ public final class OverlayService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, "需要悬浮窗权限才能显示浮动键盘", Toast.LENGTH_LONG).show();
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        // Re-create windows removed behind our back (the system can drop
+        // overlay windows when the permission or display changes).
+        showAll();
         if (intent != null && ACTION_REFRESH.equals(intent.getAction())) {
-            showAll();
+            return START_STICKY;
+        }
+        if (intent != null && ACTION_TOGGLE_VIEW.equals(intent.getAction())) {
+            controlsHidden = !controlsHidden;
+            sControlsHidden = controlsHidden;
+            renderWindows();
+            Toast.makeText(this, controlsHidden ? "已关闭浮动键盘视图，悬浮球保留" : "已打开浮动键盘视图",
+                    Toast.LENGTH_SHORT).show();
             return START_STICKY;
         }
         if (intent != null && ACTION_OPEN_EDITOR.equals(intent.getAction())) {
@@ -102,12 +123,6 @@ public final class OverlayService extends Service {
             openInlineEditor();
             return START_STICKY;
         }
-        if (!Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "需要悬浮窗权限才能显示浮动键盘", Toast.LENGTH_LONG).show();
-            stopSelf();
-            return START_NOT_STICKY;
-        }
-        showAll();
         return START_STICKY;
     }
 
@@ -178,17 +193,48 @@ public final class OverlayService extends Service {
     }
 
     private void showAll() {
-        if (suppressed || editorOverlay != null || windowManager == null
-                || !Settings.canDrawOverlays(this)) {
-            return;
-        }
+        renderWindows();
+    }
+
+    /** Rebuild the overlay windows for the current hidden/shown state. */
+    private void renderWindows() {
+        if (suppressed || editorOverlay != null) return;
         removeAllWindows();
         addStageWindow();
-        if (liveHud == null) {
-            liveHud = new AnlandHudLive(this, windowManager, this::openSettingsFromHud);
+        if (!controlsHidden) {
+            if (liveHud == null) {
+                liveHud = new AnlandHudLive(this, windowManager, this::openSettingsFromHud);
+            }
+            liveHud.show();
         }
-        liveHud.show();
         addSettingsBall();
+    }
+
+    public boolean isControlsHidden() {
+        return controlsHidden;
+    }
+
+    /** Toggle the HUD controls; the orb and the service keep running. */
+    public void setControlsHidden(boolean hidden) {
+        if (controlsHidden == hidden) return;
+        controlsHidden = hidden;
+        sControlsHidden = hidden;
+        showAll();
+        Toast.makeText(this, hidden ? "已关闭浮动键盘视图，悬浮球保留" : "已打开浮动键盘视图",
+                Toast.LENGTH_SHORT).show();
+    }
+
+    /** "退出": stop the service, close the orb, and leave the HUD off. */
+    public void exitFloatingKeyboard() {
+        exitFloatingKeyboard(this);
+    }
+
+    /** Stops the HUD for good: no orb, and the main page will not auto-start it. */
+    public static void exitFloatingKeyboard(Context context) {
+        HudRepository.setOverlayEnabled(context, false);
+        sControlsHidden = false;
+        running = false;
+        context.stopService(new Intent(context, OverlayService.class));
     }
 
     private void addStageWindow() {
@@ -423,6 +469,24 @@ public final class OverlayService extends Service {
             @Override
             public void onBallSizeChanged(float scale) {
                 updateBallSize(scale);
+            }
+
+            @Override
+            public void onToggleView() {
+                settingsDialog = null;
+                setControlsHidden(!controlsHidden);
+            }
+
+            @Override
+            public boolean isViewHidden() {
+                return controlsHidden;
+            }
+
+            @Override
+            public void onExit() {
+                settingsDialog = null;
+                Toast.makeText(OverlayService.this, "已退出浮动键盘", Toast.LENGTH_SHORT).show();
+                exitFloatingKeyboard();
             }
         });
         settingsDialog.setOnDismiss(() -> settingsDialog = null);

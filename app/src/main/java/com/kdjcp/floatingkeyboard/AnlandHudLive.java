@@ -91,6 +91,7 @@ public final class AnlandHudLive {
     }
 
     private void hideInternal() {
+        attached = false;
         resetModifiers();
         for (int i = windows.size() - 1; i >= 0; i--) {
             try {
