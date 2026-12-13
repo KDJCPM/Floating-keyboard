@@ -89,11 +89,11 @@ public final class ComboBuilderView {
             mKeycodes.add(letterCodes[i]);
             mKeyLabels.add(String.valueOf((char) ('A' + i)));
         }
-        // 4. Numbers 0-9 (evdev scancodes: 11=0, 2=1..10=9)
-        int[] numCodes = {11, 2, 3, 4, 5, 6, 7, 8, 9, 10};
-        for (int d = 0; d <= 9; d++) {
+        // 4. Number row 1-0, the same left-to-right order as the US layout.
+        int[] numCodes = USBLayout.NUMBER_ROW_CODES;
+        for (int d = 0; d < 10; d++) {
             mKeycodes.add(numCodes[d]);
-            mKeyLabels.add(String.valueOf(d));
+            mKeyLabels.add(String.valueOf((d + 1) % 10));
         }
         // 5. F1-F12 (evdev scancodes: 59-68, 87, 88)
         int[] fCodes = {59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 87, 88};
@@ -102,8 +102,12 @@ public final class ComboBuilderView {
             mKeyLabels.add("F" + (i + 1));
         }
         // 6. Symbols (evdev scancodes)
-        int[] symCodes = {12, 13, 26, 27, 43, 39, 40, 51, 52, 53, 41};
-        String[] symLabels = {"-", "=", "[", "]", "\\", ";", "'", ",", ".", "/", "`"};
+        int[] symCodes = new int[USBLayout.PUNCTUATION.length];
+        String[] symLabels = new String[USBLayout.PUNCTUATION.length];
+        for (int i = 0; i < symCodes.length; i++) {
+            symCodes[i] = USBLayout.PUNCTUATION[i][0];
+            symLabels[i] = USBLayout.PUNCTUATION[i][1];
+        }
         for (int i = 0; i < symCodes.length; i++) {
             mKeycodes.add(symCodes[i]);
             mKeyLabels.add(symLabels[i]);

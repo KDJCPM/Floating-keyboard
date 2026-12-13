@@ -478,10 +478,10 @@ public final class HudKeyPickerDialog {
             char ch = (char) ('A' + i);
             list.add(new KeyEntry(String.valueOf(ch), HudAction.key(letterCodes[i])));
         }
-        // Numbers 0-9
-        int[] numCodes = {11, 2, 3, 4, 5, 6, 7, 8, 9, 10};
-        for (int i = 0; i <= 9; i++) {
-            list.add(new KeyEntry(String.valueOf(i), HudAction.key(numCodes[i])));
+        // Number row in US order: 1 2 3 4 5 6 7 8 9 0
+        int[] numCodes = USBLayout.NUMBER_ROW_CODES;
+        for (int i = 0; i < numCodes.length; i++) {
+            list.add(new KeyEntry(String.valueOf((i + 1) % 10), HudAction.key(numCodes[i])));
         }
         // F1-F12
         int[] fCodes = {59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 87, 88};
