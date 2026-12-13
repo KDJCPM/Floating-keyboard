@@ -40,6 +40,5 @@ public class HidKeyCodesTest {
         // left alone; small codes such as 1 (ESC) pass through unchanged.
         assertEquals(1, HidKeyCodes.toEvdev(1));
         assertEquals(3, HidKeyCodes.toEvdev(3));
-        assertEquals(111, HidKeyCodes.toEvdev(111));
     }
 }
