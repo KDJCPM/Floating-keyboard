@@ -69,7 +69,9 @@ public final class AnlandHudEditorOverlay {
         windowManager.addView(root, params);
         showing = true;
         hud.setEditMode(true);
+        hud.refreshSystemInsets();
         root.requestFocus();
+        root.postDelayed(hud::refreshSystemInsets, 300);
     }
 
     public boolean isShowing() {

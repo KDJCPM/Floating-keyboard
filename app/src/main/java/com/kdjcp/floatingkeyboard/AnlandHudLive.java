@@ -120,7 +120,10 @@ public final class AnlandHudLive {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                        // Controls may sit on the very edge of the screen,
+                        // including under the status bar / navigation bar.
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.START;
         params.windowAnimations = 0;
@@ -140,6 +143,7 @@ public final class AnlandHudLive {
     }
 
     private void clamp(WindowManager.LayoutParams params, int width, int height) {
+        // Spans the full physical screen: 0 .. screen - control size.
         params.x = Math.max(0, Math.min(params.x,
                 Math.max(0, Ui.screenWidth(context) - width)));
         params.y = Math.max(0, Math.min(params.y,

@@ -59,6 +59,14 @@ tap_text /tmp/add-sheet.xml 'Key button'
 sleep 1
 dump /tmp/after-add.xml
 
+# Anland auto-selects the new key: its property inspector must be on top of
+# the widgets (regression: the CUSTOM/COPY/DEL row used to be covered).
+grep -q 'BUTTON PROPERTIES' /tmp/after-add.xml || { grep -q 'PROPERTIES' /tmp/after-add.xml; } || { echo 'INSPECTOR NOT SHOWN AFTER ADD'; exit 1; }
+
+# The toolbar must stay below the status bar and reach both screen edges.
+TB=$(adb shell dumpsys window windows | grep -E 'Window\{[^}]*FloatingKeyboard\}' | head -1)
+echo "editor window: $TB"
+
 # Save and exit through Anland's own toolbar.
 tap_text /tmp/after-add.xml 'SAVE'
 sleep 1

@@ -450,6 +450,16 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         if (c != null) c.setTextColor(0xFFB3B3B3);
     }
 
+    /**
+     * Ask the platform for the window insets. Overlay windows do not receive
+     * WindowInsets unless the host explicitly requests them, so without this
+     * call the editor toolbar uses its fallback margin and can end up under the
+     * status bar. Floating-keyboard calls it right after showing the editor.
+     */
+    public void refreshSystemInsets() {
+        requestApplyInsets();
+    }
+
     public void setEditMode(boolean editMode) {
         this.mIsEditMode = editMode;
         if (editMode) {
@@ -553,10 +563,15 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
             DisplayCutout cutout = insets.getDisplayCutout();
             int cutoutTop = cutout != null ? cutout.getSafeInsetTop() : 0;
 
+            // Widgets may reach the screen edges. Only the editor chrome (the
+            // toolbar and the property panel) keeps clear of the status bar.
             mInsetTop = Math.max(getSystemStatusBarHeight(getContext()), Math.max(statusCutout.top, cutoutTop));
             mInsetLeft = statusCutout.left;
             mInsetRight = statusCutout.right;
-            mInsetBottom = Math.max(getSystemNavigationBarHeight(getContext()), nav.bottom);
+            // Only the real navigation inset is honoured; the synthetic minimum
+            // (used by Anland's fullscreen desktop) would otherwise push the HUD
+            // controls away from the bottom edge.
+            mInsetBottom = Math.max(0, nav.bottom);
             updateToolbarMargins();
             invalidate();
         }
@@ -1633,6 +1648,12 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
             }
             mFloatingContainer.addView(widgetView);
         }
+        // Rebuilding must never hide the editor chrome behind the widgets: the
+        // inspector and toolbar always stay above the widget layer. (The
+        // selection frame and CUSTOM / COPY / DEL pills are painted in
+        // dispatchDraw, which runs after every child has been drawn.)
+        if (mInspectorView != null) mInspectorView.bringToFront();
+        if (mTopToolbar != null) mTopToolbar.bringToFront();
         invalidate();
     }
 
@@ -2010,6 +2031,7 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         }
         this.mSelectedButton = b;
         this.mSelectedView = v;
+        invalidate();
         // Do not auto popup inspector on select to avoid obscuring controls!
         // Only update inspector if it is already open.
         if (mInspectorView != null && mInspectorView.getVisibility() == VISIBLE) {
@@ -2196,52 +2218,55 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                 canvas.drawLine(0, y, w, y, mSelfGuidePaint);
             }
 
-            // 4. Draw bounding border around selected view (Cobalt blue + 2 Anchor dots + Quick Actions)
-            if (mSelectedView != null && mSelectedButton != null) {
-                float bw = mSelectedView.getWidth();
-                float bh = mSelectedView.getHeight();
-                if (bw <= 0 || bh <= 0) {
-                    bw = mSelectedButton.widthDp * density;
-                    bh = mSelectedButton.heightDp * density;
-                }
-                float pad = 3f * density;
-                float left = mSelectedView.getX() - pad;
-                float top = mSelectedView.getY() - pad;
-                float right = mSelectedView.getX() + bw + pad;
-                float bottom = mSelectedView.getY() + bh + pad;
-
-                // 4a. Rectangular Cobalt Border
-                canvas.drawRect(left, top, right, bottom, mSelectBorderPaint);
-
-                // 4b. Two Anchor Dots (Top-Left & Bottom-Right)
-                float dotRadius = 5f * density;
-                canvas.drawCircle(left, top, dotRadius, mHandleDotPaint);
-                canvas.drawCircle(right, bottom, dotRadius, mHandleDotPaint);
-
-                // 4c. Quick Action Labels underneath: Custom | Copy | Delete (Pill Buttons with Lucide Icons)
-                float pillH = 24f * density;
-                float pillW = 48f * density;
-                float pillY = bottom + 8f * density;
-                float gap = 8f * density;
-                float centerX = (left + right) * 0.5f;
-                float p2 = centerX - pillW * 0.5f;
-                float p1 = p2 - gap - pillW;
-                float p3 = p2 + pillW + gap;
-
-                // Custom (Pencil)
-                drawActionPillWithIcon(canvas, p1, pillY, pillW, pillH, 0xFF3A3A3A, 0xFFA39CB8, HudVectorIcons.ICON_CUSTOM, Color.WHITE, density);
-
-                // Copy (Copy sheets)
-                drawActionPillWithIcon(canvas, p2, pillY, pillW, pillH, 0xFF3A3A3A, 0x33FFFFFF, HudVectorIcons.ICON_COPY, Color.WHITE, density);
-
-                // Delete (Trash can)
-                drawActionPillWithIcon(canvas, p3, pillY, pillW, pillH, 0xFF3A3A3A, 0x55F38BA8, HudVectorIcons.ICON_DELETE, 0xFFF38BA8, density);
-            }
+            // 4. The selection frame, corner dots and CUSTOM / COPY / DEL pill
+            // row are drawn in dispatchDraw() so they always stay above every
+            // widget instead of being covered by neighbouring controls.
 
             if (mHost != null && mLayer != LAYER_PROJECTION) {
                 drawDaemonBanner(canvas, w, h, density);
             }
         }
+    }
+
+    /**
+     * Draw the selected widget and its CUSTOM / COPY / DEL pill row in an
+     * overlay pass, after every other widget has been drawn. The selection
+     * frame, corner dots and pills then never disappear behind neighbouring
+     * controls, which used to happen whenever a widget drawn later overlapped
+     * the pill row of the selected one.
+     */
+    @Override
+    public void dispatchDraw(Canvas canvas) {
+        super.dispatchDraw(canvas);
+        if (!mIsEditMode || mSelectedView == null || mSelectedButton == null
+                || mInspectorView == null) {
+            return;
+        }
+        if (mInspectorView.isPreviewing()) return;
+        if (mSelectedView.getParent() != mFloatingContainer) return;
+        float density = getResources().getDisplayMetrics().density;
+        float left = mFloatingContainer.getX() + mSelectedView.getX() - 3f * density;
+        float top = mFloatingContainer.getY() + mSelectedView.getY() - 3f * density;
+        float right = left + mSelectedView.getWidth() + 6f * density;
+        float bottom = top + mSelectedView.getHeight() + 6f * density;
+        canvas.drawRect(left, top, right, bottom, mSelectBorderPaint);
+        float dotRadius = 5f * density;
+        canvas.drawCircle(left, top, dotRadius, mHandleDotPaint);
+        canvas.drawCircle(right, bottom, dotRadius, mHandleDotPaint);
+        float pillH = 24f * density;
+        float pillW = 48f * density;
+        float pillY = bottom + 8f * density;
+        float gap = 8f * density;
+        float centerX = (left + right) * 0.5f;
+        float p2 = centerX - pillW * 0.5f;
+        float p1 = p2 - gap - pillW;
+        float p3 = p2 + pillW + gap;
+        drawActionPillWithIcon(canvas, p1, pillY, pillW, pillH, 0xFF3A3A3A, 0xFFA39CB8,
+                HudVectorIcons.ICON_CUSTOM, Color.WHITE, density);
+        drawActionPillWithIcon(canvas, p2, pillY, pillW, pillH, 0xFF3A3A3A, 0x33FFFFFF,
+                HudVectorIcons.ICON_COPY, Color.WHITE, density);
+        drawActionPillWithIcon(canvas, p3, pillY, pillW, pillH, 0xFF3A3A3A, 0xFFF38BA8,
+                HudVectorIcons.ICON_DELETE, 0xFFF38BA8, density);
     }
 
     private void drawActionPillWithIcon(Canvas canvas, float x, float y, float w, float h,
