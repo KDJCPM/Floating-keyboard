@@ -140,11 +140,6 @@ App 通过配置的 su 启动一个 root 原生进程 `libfkinject.so`：
   - `ALT (L)` 56 / `ALT (R)` 100
   - `SUPER (L)` 125 / `SUPER (R)` 126
   - 修饰键按侧分别锁存，可以同时按住左 Ctrl 与右 Alt；组合键发送所绑定的一侧（如 `CTRL (R) + C` 发 `KEY_RIGHTCTRL`）。
-- **按键使用 US 键盘**：按键选择器、属性面板和组合键构建器统一按美式键盘（Linux evdev 码）显示与发送。
-  - 左 Shift 42 / 右 54，左 Ctrl 29 / 右 97，左 Alt(AltGr) 56 / 右 100，左 Super 125 / 右 126
-  - 字母 A-Z 30–44 系列取值、数字行按物理顺序 `1 2 3 … 0`（KEY_1=2 … KEY_0=11）
-  - 标点 `` ` - = [ ] \ ; ' , . / `` 及其 Shift 符号 `` ~ _ + { } | : " < > ? `` 均按 US 布局
-  - Shift 符号（如 `@`）发送为 `SHIFT (L) + 2` 组合键
 - 按键与鼠标通过 root 创建的 uinput 虚拟 HID 键鼠注入。
 
 ---

@@ -1630,7 +1630,6 @@ public final class HudPropertyInspectorView extends LinearLayout {
             case 111: return "DEL";
             case 58: return "CAPS";
             // Numbers 1-9, 0
-            // US number row, physical order 1..0
             case 2: return "1"; case 3: return "2"; case 4: return "3";
             case 5: return "4"; case 6: return "5"; case 7: return "6";
             case 8: return "7"; case 9: return "8"; case 10: return "9"; case 11: return "0";
@@ -1639,7 +1638,7 @@ public final class HudPropertyInspectorView extends LinearLayout {
             case 62: return "F4"; case 63: return "F5"; case 64: return "F6";
             case 65: return "F7"; case 66: return "F8"; case 67: return "F9";
             case 68: return "F10"; case 87: return "F11"; case 88: return "F12";
-            // US number row and punctuation (the Linux key code names)
+            // Number row symbols and remaining punctuation
             case 12: return "-"; case 13: return "=";
             case 16: return "Q"; case 17: return "W"; case 18: return "E";
             case 19: return "R"; case 20: return "T"; case 21: return "Y";
