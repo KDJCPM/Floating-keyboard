@@ -77,7 +77,12 @@ public final class AnlandHudHost implements HudOverlayView.HudHost {
 
     @Override
     public void onLayoutSaved() {
-        // Live windows reload when the editor exits.
+        // Saved inside the overlay editor: re-apply per-key hold settings to the
+        // live widgets right away instead of waiting for the editor to close.
+        OverlayService service = OverlayService.current();
+        if (service != null) {
+            service.onLayoutEdited();
+        }
     }
 
     @Override

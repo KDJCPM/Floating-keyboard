@@ -189,6 +189,7 @@
     <string name="hud_haptic_feedback">触觉反馈</string>
 
     <string name="hud_hold_to_repeat">按住时连续发送</string>
+    <string name="hud_hold_key_while_pressed">按住时保持按下（长按）</string>
 
     <string name="hud_nudge_position">微调位置：</string>
 

@@ -81,7 +81,16 @@ public final class HudButton {
     // Action mappings
     public HudAction action = new HudAction();
     /** Defer the primary action until release, allowing an upward swipe to replace it. */
+    /** Automatic: keys hold while pressed, modifiers tap-latch, others tap. */
+    public static final String HOLD_MODE_AUTO = "";
+    /** Hold while pressed, release on touch up (games / continuous input). */
+    public static final String HOLD_MODE_HOLD = "hold";
+    /** Press on touch down and release the modifier latch on touch up. */
+    public static final String HOLD_MODE_MODIFIER_LATCH = "modifier_latch";
+
     public boolean sendOnRelease = false;
+    /** {@link HudButtonPress} hold mode; empty means the automatic choice. */
+    public String holdMode = HOLD_MODE_AUTO;
 
     /**
      * Children of a WIDGET_GROUP container. They are drawn by HudGroupView,
@@ -120,6 +129,34 @@ public final class HudButton {
     public HudAction dpadRightAction = HudAction.key(106);
 
     public HudButton() {}
+
+    /**
+     * Hold behaviour of this button while a finger is on it.
+     *
+     * <p>Ordinary keys are held down exactly like a physical key, so games and
+     * long presses work. Buttons that fire a command, opt into "send on release",
+     * or carry popup / long-press / swipe bindings keep the single-tap style
+     * unless the user explicitly selects hold.</p>
+     */
+    public int resolveHoldMode() {
+        if (action == null || sendOnRelease) {
+            return HudButtonPress.HOLD_NONE;
+        }
+        boolean hasOtherGestures = popupAction != null || longPressAction != null
+                || swipeLeftAction != null || swipeRightAction != null
+                || swipeUpAction != null || swipeDownAction != null;
+        boolean explicitHold = HOLD_MODE_HOLD.equals(holdMode)
+                || HOLD_MODE_MODIFIER_LATCH.equals(holdMode);
+        if (hasOtherGestures && !explicitHold) {
+            return HudButtonPress.HOLD_NONE;
+        }
+        if (HudAction.TYPE_KEY.equals(action.type) || HudAction.TYPE_MODIFIER.equals(action.type)) {
+            return HOLD_MODE_MODIFIER_LATCH.equals(holdMode)
+                    ? HudButtonPress.HOLD_MODIFIER_LATCH
+                    : HudButtonPress.HOLD_KEY;
+        }
+        return HudButtonPress.HOLD_NONE;
+    }
 
     public HudAction directionalAction(int slot) {
         boolean dpad = WIDGET_DPAD.equals(widgetType);
@@ -182,6 +219,7 @@ public final class HudButton {
         obj.put("text_align", textAlign);
         obj.put("action", action.toJSON());
         obj.put("send_on_release", sendOnRelease);
+        if (!HOLD_MODE_AUTO.equals(holdMode)) obj.put("hold_mode", holdMode);
         if (popupAction != null) {
             obj.put("popup_action", actionJSON(popupAction));
         }
@@ -271,6 +309,7 @@ public final class HudButton {
         // Existing popup buttons need to defer their primary action for the swipe to replace it.
         b.sendOnRelease = obj.optBoolean("send_on_release",
                 ((b.popupAction != null || b.longPressAction != null) && !b.action.repeat));
+        b.holdMode = obj.optString("hold_mode", HOLD_MODE_AUTO);
 
         if (obj.has("swipe_left")) b.swipeLeftAction = dropRemovedProjectionAction(HudAction.fromJSON(obj.optJSONObject("swipe_left")));
         if (obj.has("swipe_right")) b.swipeRightAction = dropRemovedProjectionAction(HudAction.fromJSON(obj.optJSONObject("swipe_right")));
@@ -407,6 +446,7 @@ public final class HudButton {
         d.textAlign = this.textAlign;
         d.action = this.action.copy();
         d.sendOnRelease = this.sendOnRelease;
+        d.holdMode = this.holdMode;
         if (this.popupAction != null) d.popupAction = copyAction(this.popupAction);
         d.longPressAction = copyAction(this.longPressAction);
         d.longPressMs = this.longPressMs;

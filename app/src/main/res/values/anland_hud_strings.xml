@@ -189,6 +189,7 @@
     <string name="hud_haptic_feedback">Haptic Feedback</string>
 
     <string name="hud_hold_to_repeat">Repeat while held</string>
+    <string name="hud_hold_key_while_pressed">Hold key while pressed</string>
 
     <string name="hud_nudge_position">Fine-tune Position (Nudge):</string>
 

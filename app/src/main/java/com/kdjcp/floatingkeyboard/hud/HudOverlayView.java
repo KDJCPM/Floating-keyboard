@@ -187,9 +187,13 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         public void onButtonPress(HudButton btn, boolean isDown) {
             if (btn == null || (mIsEditMode && isDown)) return;
             if (HudAction.TYPE_MODIFIER.equals(btn.action.type)) {
-                // Tap toggles the latch; a button that reports hold/release
-                // (e.g. a long press cycle) simply releases its own side.
+                // Tap toggles the latch; a button drawn with "hold" releases its
+                // own side on touch up, the default tap latch stays until tapped.
                 if (isDown) toggleModifier(btn.action.code);
+                else if (!HudButton.HOLD_MODE_HOLD.equals(btn.holdMode)) {
+                    ModState state = mModifiers.get(btn.action.code);
+                    if (state != null) setModifierActive(state, false);
+                }
             } else if (HudAction.TYPE_KEY.equals(btn.action.type)) {
                 if (mProjecting && mLayer == LAYER_PROJECTION) {
                     if (isDown) dispatchHudAction(btn.action);
@@ -2101,6 +2105,7 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         selectButton(null, null);
         beginInspectorSession(null);
         rebuildActiveLayout();
+        if (mHost != null) mHost.onLayoutSaved();
     }
 
     /**

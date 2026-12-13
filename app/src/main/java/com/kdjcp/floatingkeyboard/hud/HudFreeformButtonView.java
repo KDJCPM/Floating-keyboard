@@ -50,8 +50,10 @@ public final class HudFreeformButtonView extends View {
     // and we would also accidentally trigger button press on every tap.
     private boolean mInEditMode = false;
 
-    // Hold-to-repeat: the legacy extra-keys bar repeated directional and
-    // editing keys while held. HudAction.repeat carries that intent.
+    // Hold behaviour. A key is held down while the finger is on it, exactly like
+    // a physical keyboard key, so games see a continuous press. With "repeat"
+    // enabled the key is also re-tapped at the system typematic rate for text
+    // fields that only read key presses.
     private static final long REPEAT_INITIAL_DELAY_MS = 320L;
     private static final long REPEAT_INTERVAL_MS = 60L;
     private final Handler mRepeatHandler = new Handler(Looper.getMainLooper());
@@ -91,6 +93,7 @@ public final class HudFreeformButtonView extends View {
         mTextPaint.setColor(Color.WHITE);
         mTextPaint.setTextAlign(Paint.Align.CENTER);
         mTextPaint.setFakeBoldText(true);
+        mPress.setHoldMode(model == null ? HudButtonPress.HOLD_NONE : model.resolveHoldMode());
         ProjectionAction action = ProjectionAction.fromBinding(model.action);
         if (action != null) {
             setContentDescription(context.getString(action.label));
@@ -106,6 +109,11 @@ public final class HudFreeformButtonView extends View {
             setActivated(active);
             invalidate();
         }
+    }
+
+    /** Applied after the editor changes the hold setting of this key. */
+    public void setHoldMode(int mode) {
+        mPress.setHoldMode(mode);
     }
 
     public void setInEditMode(boolean editMode) {
@@ -131,7 +139,8 @@ public final class HudFreeformButtonView extends View {
     private boolean isRepeatable() {
         return mModel != null && !mModel.sendOnRelease && mModel.action != null
                 && HudAction.TYPE_KEY.equals(mModel.action.type)
-                && mModel.action.code > 0 && mModel.action.repeat;
+                && mModel.action.code > 0 && mModel.action.repeat
+                && mPress.holdsDown();
     }
 
     private void startRepeat() {
@@ -263,6 +272,28 @@ public final class HudFreeformButtonView extends View {
         }
     }
 
+    /**
+     * Releases the key if this gesture holds it. {@code onRelease} sends the key
+     * up through the normal listener path so modifiers and repeat stay correct.
+     */
+    private void releaseHold(Runnable onRelease) {
+        boolean wasHeld = mPress.isHeld();
+        mPress.cancel();
+        if (wasHeld && mListener != null) mListener.onButtonPress(mModel, false);
+        if (onRelease != null) onRelease.run();
+    }
+
+    @Override
+    public void setEnabled(boolean enabled) {
+        super.setEnabled(enabled);
+        if (!enabled) {
+            mIsPressed = false;
+            releaseHold(null);
+            stopRepeat();
+            dropLongPress();
+        }
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         // Edit mode: the parent's OnTouchListener already owns this widget for
@@ -320,13 +351,17 @@ public final class HudFreeformButtonView extends View {
                     mLongPressFired = false;
                     return true;   // the hold already did its job
                 }
-                // A cancellation must not trigger a deferred tap.
                 if (canceled) {
-                    mPress.cancel();
+                    // A cancellation must trigger a deferred tap, but a held
+                    // key still has to be released or it would stay stuck down.
+                    releaseHold(this::sendPrimaryTap);
                     return true;
                 }
-                if (mPopupTriggered) return true;
-                mPress.up(this::sendPrimaryTap);
+                if (mPopupTriggered) {
+                    mPress.up(false);
+                    return true;
+                }
+                mPress.up(false);
                 return true;
         }
         return super.onTouchEvent(event);

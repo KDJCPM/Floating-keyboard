@@ -49,6 +49,8 @@ public final class AnlandHudLive {
     private final AnlandHudHost host;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<View> windows = new ArrayList<>();
+    /** Freeform key views by model id, so hold settings can be refreshed live. */
+    private final Map<String, HudFreeformButtonView> keyViews = new LinkedHashMap<>();
     private final Map<Integer, ModState> modifiers = new LinkedHashMap<>();
     private boolean attached;
     private boolean hidden;
@@ -101,6 +103,27 @@ public final class AnlandHudLive {
             }
         }
         windows.clear();
+        keyViews.clear();
+    }
+
+    /**
+     * Re-applies per-button hold settings after the editor changed them, without
+     * recreating the overlay windows.
+     */
+    public void refreshHoldSettings() {
+        HudLayout layout = HudProfileStore.getActiveLayout(context);
+        for (HudButton button : layout.floatingButtons) {
+            applyHoldSettings(button);
+        }
+    }
+
+    private void applyHoldSettings(HudButton button) {
+        if (button == null) return;
+        HudFreeformButtonView view = button.id == null ? null : keyViews.get(button.id);
+        if (view != null) view.setHoldMode(button.resolveHoldMode());
+        for (HudButton child : button.children) {
+            applyHoldSettings(child);
+        }
     }
 
     public void reload() {
@@ -114,6 +137,9 @@ public final class AnlandHudLive {
     private void addWindow(HudButton model) {
         View view = createWidgetView(model);
         if (view == null) return;
+        if (view instanceof HudFreeformButtonView && model.id != null) {
+            keyViews.put(model.id, (HudFreeformButtonView) view);
+        }
         int width = Math.max(1, Ui.dp(context, model.widthDp));
         int height = Math.max(1, Ui.dp(context, model.heightDp));
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
@@ -266,8 +292,15 @@ public final class AnlandHudLive {
                     if (HudAction.TYPE_MODIFIER.equals(button.action.type)) {
                         // Each side is its own evdev key: CTRL (L) and CTRL (R)
                         // latch independently and the next key sees that side.
-                        if (down) toggleModifier(button.action.code);
-                        else releaseModifierIfHeld(button.action.code);
+                        // Touch up also arrives for the press/release pair sent
+                        // on down for a latching tap, so only the latching style
+                        // releases here; hold-style modifiers keep their latch
+                        // until another key uses it (sendWithModifiers).
+                        if (down) {
+                            toggleModifier(button.action.code);
+                        } else if (!HudButton.HOLD_MODE_HOLD.equals(button.holdMode)) {
+                            releaseModifierIfHeld(button.action.code);
+                        }
                     } else if (HudAction.TYPE_KEY.equals(button.action.type)) {
                         if (button.action.code > 0) {
                             host.sendKey(down ? 0 : 1, button.action.code);

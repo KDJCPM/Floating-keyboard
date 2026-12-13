@@ -33,6 +33,8 @@ import java.util.List;
  */
 public final class OverlayService extends Service {
     public static volatile boolean running = false;
+    /** The live service instance, used to poke the running HUD. */
+    private static volatile OverlayService instance;
     public static final String ACTION_STOP = "com.kdjcp.floatingkeyboard.STOP";
     public static final String ACTION_REFRESH = "com.kdjcp.floatingkeyboard.REFRESH";
     public static final String ACTION_OPEN_EDITOR = "com.kdjcp.floatingkeyboard.OPEN_EDITOR";
@@ -67,6 +69,10 @@ public final class OverlayService extends Service {
             if (HudRepository.ACTION_LAYOUT_CHANGED.equals(intent.getAction())) {
                 if (!suppressed && editorOverlay == null) {
                     showAll();
+                } else {
+                    // Edited inside the overlay editor: the windows stay as they
+                    // are, only the per-key hold settings need to be re-applied.
+                    onLayoutEdited();
                 }
             } else if (HudRepository.ACTION_UI_VISIBILITY.equals(intent.getAction())) {
                 setSuppressed(!intent.getBooleanExtra(HudRepository.EXTRA_VISIBLE, true));
@@ -79,6 +85,7 @@ public final class OverlayService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        instance = this;
         running = true;
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         createNotificationChannel();
@@ -209,6 +216,18 @@ public final class OverlayService extends Service {
         }
         addSettingsBall();
     }
+
+    public static OverlayService current() {
+        return running ? instance : null;
+    }
+
+    /** Editor closed: re-apply per-key hold settings on the live widgets. */
+    public void onLayoutEdited() {
+        if (liveHud != null) {
+            liveHud.refreshHoldSettings();
+        }
+    }
+
 
     public boolean isControlsHidden() {
         return controlsHidden;
@@ -633,6 +652,9 @@ public final class OverlayService extends Service {
         removeAllWindows();
         RootInput.get(this).shutdown();
         running = false;
+        if (instance == this) {
+            instance = null;
+        }
         super.onDestroy();
     }
 

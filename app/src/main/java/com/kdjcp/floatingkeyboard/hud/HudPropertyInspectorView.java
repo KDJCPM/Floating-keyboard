@@ -116,6 +116,7 @@ public final class HudPropertyInspectorView extends LinearLayout {
     private RadioButton mSendImmediately;
     private RadioButton mSendOnRelease;
     private Switch mRepeatSwitch;
+    private Switch mHoldSwitch;
     private SeekBar mLongPressSeekBar;
     private TextView mLongPressBadge;
     private View mLongPressDelayRow;
@@ -852,7 +853,8 @@ public final class HudPropertyInspectorView extends LinearLayout {
         });
         content.addView(mSendModeGroup);
 
-        // Repeat Switch
+        // Repeat Switch: the key is held down while the finger stays on it; this
+        // switch additionally re-taps it at the typematic rate.
         mRepeatSwitch = new Switch(getContext());
         mRepeatSwitch.setText(R.string.hud_hold_to_repeat);
         mRepeatSwitch.setTextColor(0xFFCCCCCC);
@@ -863,6 +865,19 @@ public final class HudPropertyInspectorView extends LinearLayout {
             if (mCallback != null) mCallback.onModelChanged(mActiveButton);
         });
         content.addView(mRepeatSwitch);
+
+        // Hold style: keys stay pressed while touched (games / continuous input)
+        // instead of the tap default.
+        mHoldSwitch = new Switch(getContext());
+        mHoldSwitch.setText(R.string.hud_hold_key_while_pressed);
+        mHoldSwitch.setTextColor(0xFFCCCCCC);
+        mHoldSwitch.setTextSize(11);
+        mHoldSwitch.setOnCheckedChangeListener((v, checked) -> {
+            if (mIsProgrammaticChange || mActiveButton == null) return;
+            mActiveButton.holdMode = checked ? HudButton.HOLD_MODE_HOLD : HudButton.HOLD_MODE_AUTO;
+            if (mCallback != null) mCallback.onModelChanged(mActiveButton);
+        });
+        content.addView(mHoldSwitch);
 
         // Popup Action (Swipe Up)
         mSectionPopupAction = createSectionHeader(getContext().getString(R.string.hud_editor_popup_action));
@@ -1533,6 +1548,7 @@ public final class HudPropertyInspectorView extends LinearLayout {
             }
             if (mRepeatSwitch != null && b.action != null) {
                 mRepeatSwitch.setChecked(b.action.repeat);
+            mHoldSwitch.setChecked(HudButton.HOLD_MODE_HOLD.equals(b.holdMode));
             }
             if (mHapticSwitch != null) {
                 mHapticSwitch.setChecked(b.hapticEnabled);
