@@ -1,7 +1,6 @@
 package com.kdjcp.floatingkeyboard.hud;
 
 import com.kdjcp.floatingkeyboard.R;
-import com.kdjcp.floatingkeyboard.hid.KeyAndroid;
 import com.kdjcp.floatingkeyboard.theme.M3;
 import android.content.Context;
 import android.graphics.Color;
@@ -63,49 +62,47 @@ public final class ComboBuilderView {
     private final List<String> mKeyLabels = new ArrayList<>();
 
     public ComboBuilderView() {
-        // 0. Modifiers per side: Android CTRL/ALT/SHIFT/SUPER left and right.
+        // 0. Modifiers per side (SHIFT/CTRL/ALT/SUPER L and R) - first grid rows.
         for (int m = 0; m < MODIFIER_CODES.length; m++) {
             final int code = MODIFIER_CODES[m];
             final String lbl = MODIFIER_LABELS[m];
             mKeycodes.add(code);
             mKeyLabels.add(lbl);
         }
-        // 1. Navigation & Arrow keys
-        int[] navCodes = {19, 20, 21, 22, 122, 123, 92, 93};
+        // 1. Navigation & Arrow keys (evdev scancodes)
+        int[] navCodes = {103, 108, 105, 106, 102, 107, 104, 109};
         String[] navLabels = {"UP", "DOWN", "LEFT", "RIGHT", "HOME", "END", "PGUP", "PGDN"};
         for (int i = 0; i < navCodes.length; i++) {
             mKeycodes.add(navCodes[i]);
             mKeyLabels.add(navLabels[i]);
         }
-        // 2. Common editing keys
-        int[] editCodes = {111, 61, 66, 62, 67, 112};
+        // 2. Common editing keys (evdev scancodes)
+        int[] editCodes = {1, 15, 28, 57, 14, 111};
         String[] editLabels = {"ESC", "TAB", "ENTER", "SPACE", "BKSP", "DEL"};
         for (int i = 0; i < editCodes.length; i++) {
             mKeycodes.add(editCodes[i]);
             mKeyLabels.add(editLabels[i]);
         }
-        // 3. Letters A-Z (Android key codes, HID converted at send time)
-        int[] letterCodes = {
-                29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41,
-                42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54};
+        // 3. Letters A-Z (evdev scancodes: 30=A, 48=B, etc.)
+        int[] letterCodes = {30, 48, 46, 32, 18, 33, 34, 35, 23, 36, 37, 38, 50, 49, 24, 25, 16, 19, 31, 20, 22, 47, 17, 45, 21, 44};
         for (int i = 0; i < 26; i++) {
             mKeycodes.add(letterCodes[i]);
             mKeyLabels.add(String.valueOf((char) ('A' + i)));
         }
-        // 4. Number row 1..0 (US order, Android key codes)
-        int[] numCodes = {8, 9, 10, 11, 12, 13, 14, 15, 16, 7};
-        for (int d = 0; d < 10; d++) {
+        // 4. Numbers 0-9 (evdev scancodes: 11=0, 2=1..10=9)
+        int[] numCodes = {11, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+        for (int d = 0; d <= 9; d++) {
             mKeycodes.add(numCodes[d]);
-            mKeyLabels.add(String.valueOf((d + 1) % 10));
+            mKeyLabels.add(String.valueOf(d));
         }
-        // 5. F1-F12
-        int[] fCodes = {131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142};
+        // 5. F1-F12 (evdev scancodes: 59-68, 87, 88)
+        int[] fCodes = {59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 87, 88};
         for (int i = 0; i < fCodes.length; i++) {
             mKeycodes.add(fCodes[i]);
             mKeyLabels.add("F" + (i + 1));
         }
-        // 6. US punctuation
-        int[] symCodes = {69, 70, 71, 72, 73, 74, 75, 55, 56, 76, 68};
+        // 6. Symbols (evdev scancodes)
+        int[] symCodes = {12, 13, 26, 27, 43, 39, 40, 51, 52, 53, 41};
         String[] symLabels = {"-", "=", "[", "]", "\\", ";", "'", ",", ".", "/", "`"};
         for (int i = 0; i < symCodes.length; i++) {
             mKeycodes.add(symCodes[i]);

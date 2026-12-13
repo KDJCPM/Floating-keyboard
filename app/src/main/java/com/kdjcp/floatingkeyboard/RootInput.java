@@ -3,8 +3,6 @@ package com.kdjcp.floatingkeyboard;
 import android.content.Context;
 import android.util.Log;
 
-import com.kdjcp.floatingkeyboard.hid.HidKeyCodes;
-
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
@@ -231,17 +229,10 @@ public final class RootInput {
      * nodes exactly as requested; unsupported key codes are ignored by the
      * kernel on devices without that capability.
      */
-    /**
-     * Presses / releases one key. HUD layouts store Android key codes (the
-     * supplied app's HID key space), which are converted to the Linux evdev
-     * code the virtual HID keyboard expects. Raw evdev codes (anything the HID
-     * translation does not know) are passed through unchanged.
-     */
-    public void injectKey(int storedCode, boolean down) {
-        if (storedCode < 0) {
+    public void injectKey(int evdevCode, boolean down) {
+        if (evdevCode < 0) {
             return;
         }
-        int evdevCode = HidKeyCodes.toEvdev(storedCode);
         if (!ready) {
             ensureStarted();
         }
@@ -259,7 +250,7 @@ public final class RootInput {
         }
         int[] values = new int[codes.size()];
         for (int i = 0; i < codes.size(); i++) {
-            values[i] = HidKeyCodes.toEvdev(codes.get(i));
+            values[i] = codes.get(i);
         }
         if (!ready) {
             ensureStarted();
@@ -280,10 +271,6 @@ public final class RootInput {
         }
     }
 
-    /** Mouse HID axis codes follow the Linux REL_* constants. */
-    private static final int REL_HWHEEL = 6;
-    private static final int REL_WHEEL = 8;
-
     public void injectRelative(int relCode, int value) {
         if (relCode < 0 || value == 0) {
             return;
@@ -292,13 +279,7 @@ public final class RootInput {
             ensureStarted();
         }
         if (nativeMode) {
-            if (relCode == REL_WHEEL) {
-                writeNative("W " + value + " 0");
-            } else if (relCode == REL_HWHEEL) {
-                writeNative("W 0 " + value);
-            } else {
-                writeNative("R " + relCode + " " + value);
-            }
+            writeNative("R " + relCode + " " + value);
         } else if (ready) {
             queue.execute(() -> runOneShotSilently(activeSu,
                     buildRelativeCommand(relCode, value)));
@@ -358,24 +339,13 @@ public final class RootInput {
         }
     }
 
-    /**
-     * Types text as US keyboard HID keys. The supplied app's HID keyboard has no
-     * IME or composition support, so characters are typed key by key (Shift is
-     * added automatically for capitals and shifted symbols).
-     */
     public void sendText(String text) {
         if (text == null || text.isEmpty()) {
             return;
         }
-        String flat = text.replace("\r", "\n").replace("\n", " ");
-        if (!ready) {
-            ensureStarted();
-        }
-        if (nativeMode) {
-            writeNative("T " + flat);
-        } else {
-            runRootCommand("input text " + shellQuote(flat.replace(" ", "%s")));
-        }
+        String safe = text.replace("\n", " ").replace("\r", " ");
+        safe = safe.replace(" ", "%s");
+        runRootCommand("input text " + shellQuote(safe));
     }
 
     private static String buildRelativeCommand(int code, int value) {

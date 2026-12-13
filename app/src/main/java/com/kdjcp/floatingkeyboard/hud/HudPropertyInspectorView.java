@@ -32,7 +32,6 @@ import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 import com.kdjcp.floatingkeyboard.R;
-import com.kdjcp.floatingkeyboard.hid.UsHidKeyboard;
 import com.kdjcp.floatingkeyboard.theme.M3;
 
 /**
@@ -1605,11 +1604,6 @@ public final class HudPropertyInspectorView extends LinearLayout {
 
     public static String labelForEvdev(Context context, int keycode) {
         if (keycode <= 0) return context.getString(R.string.hud_none);
-        // This app stores Android key codes, resolved through the supplied app's
-        // HID service. Codes it does not know fall through to evdev names.
-        if (UsHidKeyboard.usage(keycode) != 0 || UsHidKeyboard.isModifier(keycode)) {
-            return UsHidKeyboard.label(keycode);
-        }
         switch (keycode) {
             case 1: return "ESC";
             case 14: return "BKSP";
