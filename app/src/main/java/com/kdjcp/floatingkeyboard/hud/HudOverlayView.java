@@ -122,6 +122,7 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
     // UI Sub-containers
     private FrameLayout mFloatingContainer;
     private LinearLayout mTopToolbar;
+    private InspectorLayerHost mInspectorLayer;
     private HudPropertyInspectorView mInspectorView;
     private HudButton mInspectorSessionButton;
     private HudButton mInspectorOriginalButton;
@@ -737,7 +738,12 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
             }
         });
         mInspectorView.setVisibility(GONE);
-        addView(mInspectorView, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        // Host the inspector so it always stays above the widget layer and the
+        // selection pills can be painted on top of every widget.
+        mInspectorLayer = new InspectorLayerHost(getContext());
+        mInspectorLayer.addView(mInspectorView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        addView(mInspectorLayer, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         rebuildActiveLayout();
     }
@@ -1649,10 +1655,8 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
             mFloatingContainer.addView(widgetView);
         }
         // Rebuilding must never hide the editor chrome behind the widgets: the
-        // inspector and toolbar always stay above the widget layer. (The
-        // selection frame and CUSTOM / COPY / DEL pills are painted in
-        // dispatchDraw, which runs after every child has been drawn.)
-        if (mInspectorView != null) mInspectorView.bringToFront();
+        // inspector and toolbar always stay above the widget layer.
+        if (mInspectorLayer != null) mInspectorLayer.bringToFront();
         if (mTopToolbar != null) mTopToolbar.bringToFront();
         invalidate();
     }
@@ -2218,9 +2222,9 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                 canvas.drawLine(0, y, w, y, mSelfGuidePaint);
             }
 
-            // 4. The selection frame, corner dots and CUSTOM / COPY / DEL pill
-            // row are drawn in dispatchDraw() so they always stay above every
-            // widget instead of being covered by neighbouring controls.
+            // 4. The selection frame, corner dots and the CUSTOM / COPY / DEL pill
+            // row are painted later, in drawSelectionChrome(), after every widget
+            // has been drawn, so neighbouring controls can never cover them.
 
             if (mHost != null && mLayer != LAYER_PROJECTION) {
                 drawDaemonBanner(canvas, w, h, density);
@@ -2229,30 +2233,35 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
     }
 
     /**
-     * Draw the selected widget and its CUSTOM / COPY / DEL pill row in an
-     * overlay pass, after every other widget has been drawn. The selection
-     * frame, corner dots and pills then never disappear behind neighbouring
-     * controls, which used to happen whenever a widget drawn later overlapped
-     * the pill row of the selected one.
+     * Paints the selected widget's frame, corner dots and quick-action pills.
+     * Called from onDraw after the HUD grid and guides but before any child is
+     * drawn; the same routine is also used by {@link #drawWidgetsWithChrome(Canvas)}
+     * so the pills always end up on top of every widget.
      */
-    @Override
-    public void dispatchDraw(Canvas canvas) {
-        super.dispatchDraw(canvas);
-        if (!mIsEditMode || mSelectedView == null || mSelectedButton == null
-                || mInspectorView == null) {
-            return;
-        }
-        if (mInspectorView.isPreviewing()) return;
-        if (mSelectedView.getParent() != mFloatingContainer) return;
+    private void drawSelectionChrome(Canvas canvas) {
+        if (mSelectedView == null || mSelectedButton == null) return;
         float density = getResources().getDisplayMetrics().density;
-        float left = mFloatingContainer.getX() + mSelectedView.getX() - 3f * density;
-        float top = mFloatingContainer.getY() + mSelectedView.getY() - 3f * density;
-        float right = left + mSelectedView.getWidth() + 6f * density;
-        float bottom = top + mSelectedView.getHeight() + 6f * density;
+        float bw = mSelectedView.getWidth();
+        float bh = mSelectedView.getHeight();
+        if (bw <= 0 || bh <= 0) {
+            bw = mSelectedButton.widthDp * density;
+            bh = mSelectedButton.heightDp * density;
+        }
+        float pad = 3f * density;
+        float left = mSelectedView.getX() - pad;
+        float top = mSelectedView.getY() - pad;
+        float right = mSelectedView.getX() + bw + pad;
+        float bottom = mSelectedView.getY() + bh + pad;
+
+        // 4a. Rectangular Cobalt Border
         canvas.drawRect(left, top, right, bottom, mSelectBorderPaint);
+
+        // 4b. Two Anchor Dots (Top-Left & Bottom-Right)
         float dotRadius = 5f * density;
         canvas.drawCircle(left, top, dotRadius, mHandleDotPaint);
         canvas.drawCircle(right, bottom, dotRadius, mHandleDotPaint);
+
+        // 4c. Quick Action Labels underneath: Custom | Copy | Delete
         float pillH = 24f * density;
         float pillW = 48f * density;
         float pillY = bottom + 8f * density;
@@ -2261,12 +2270,28 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         float p2 = centerX - pillW * 0.5f;
         float p1 = p2 - gap - pillW;
         float p3 = p2 + pillW + gap;
-        drawActionPillWithIcon(canvas, p1, pillY, pillW, pillH, 0xFF3A3A3A, 0xFFA39CB8,
-                HudVectorIcons.ICON_CUSTOM, Color.WHITE, density);
-        drawActionPillWithIcon(canvas, p2, pillY, pillW, pillH, 0xFF3A3A3A, 0x33FFFFFF,
-                HudVectorIcons.ICON_COPY, Color.WHITE, density);
-        drawActionPillWithIcon(canvas, p3, pillY, pillW, pillH, 0xFF3A3A3A, 0xFFF38BA8,
-                HudVectorIcons.ICON_DELETE, 0xFFF38BA8, density);
+
+        // Custom (Pencil)
+        drawActionPillWithIcon(canvas, p1, pillY, pillW, pillH, 0xFF3A3A3A, 0xFFA39CB8, HudVectorIcons.ICON_CUSTOM, Color.WHITE, density);
+
+        // Copy (Copy sheets)
+        drawActionPillWithIcon(canvas, p2, pillY, pillW, pillH, 0xFF3A3A3A, 0x33FFFFFF, HudVectorIcons.ICON_COPY, Color.WHITE, density);
+
+        // Delete (Trash can)
+        drawActionPillWithIcon(canvas, p3, pillY, pillW, pillH, 0xFF3A3A3A, 0x55F38BA8, HudVectorIcons.ICON_DELETE, 0xFFF38BA8, density);
+    }
+
+    /**
+     * Draws the widget layer followed by the selection chrome. Used while the
+     * property inspector is visible: Anland keeps the inspector as a child of
+     * this overlay so the pills have to be painted by hand once the widgets are
+     * on screen. This is what keeps the pills above every widget.
+     */
+    private void drawWidgetsWithChrome(Canvas canvas) {
+        if (mFloatingContainer == null) return;
+        drawChild(canvas, mFloatingContainer, getDrawingTime());
+        if (mInspectorView != null && mInspectorView.isPreviewing()) return;
+        drawSelectionChrome(canvas);
     }
 
     private void drawActionPillWithIcon(Canvas canvas, float x, float y, float w, float h,
@@ -2379,4 +2404,26 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
     private int dp(int val) {
         return Math.round(val * getResources().getDisplayMetrics().density);
     }
+
+    /**
+     * Hosts Anland's property inspector and paints the HUD widget layer plus the
+     * selected widget's CUSTOM / COPY / DEL pills underneath it. Without this
+     * host the pills sat in the main overlay and every widget drawn after the
+     * selected one could cover them.
+     */
+    private final class InspectorLayerHost extends FrameLayout {
+        InspectorLayerHost(Context context) {
+            super(context);
+            setClipChildren(false);
+            setClipToPadding(false);
+            setWillNotDraw(false);
+        }
+
+        @Override
+        protected void dispatchDraw(Canvas canvas) {
+            drawWidgetsWithChrome(canvas);
+            super.dispatchDraw(canvas);
+        }
+    }
+
 }
