@@ -60,10 +60,15 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: 浮动键盘 build ${{ github.run_number }}
+          tag_name: v0.1
+          name: 浮动键盘 v0.1
           body: |
-            浮动键盘（Floating-keyboard）自动构建。
+            浮动键盘（Floating-keyboard）**首个正式版 0.1**。
+
+            - 基于 Anland legacy 的浮动 HUD 与编辑器
+            - 内容可延伸到屏幕边缘
+            - Ctrl / Alt / Shift / Super 区分左右（修饰键与组合键均按侧发送）
+            - 按键、鼠标通过 root 的 uinput 虚拟 HID 键鼠注入
 
             - 应用名：浮动键盘
             - 包名：`com.kdjcp.floatingkeyboard`
