@@ -60,15 +60,15 @@ public final class HudKeyPickerDialog {
         return sb.toString();
     }
 
-    static final class KeyEntry {
-        final String label;
-        final HudAction action;
+    public static final class KeyEntry {
+        public final String label;
+        public final HudAction action;
         /** Extra keywords matched by the search box (e.g. HID usage). */
-        final String keywords;
-        KeyEntry(String label, HudAction action) {
+        public final String keywords;
+        public KeyEntry(String label, HudAction action) {
             this(label, action, "");
         }
-        KeyEntry(String label, HudAction action, String keywords) {
+        public KeyEntry(String label, HudAction action, String keywords) {
             this.label = label;
             this.action = action;
             this.keywords = keywords == null ? "" : keywords;
@@ -80,7 +80,7 @@ public final class HudKeyPickerDialog {
      * picker uses Linux evdev codes; the HID variant supplies Android key codes
      * converted to USB HID usages.
      */
-    interface EntrySource {
+    public interface EntrySource {
         List<KeyEntry> keys();
         List<KeyEntry> modsAndSystem(Context context);
     }

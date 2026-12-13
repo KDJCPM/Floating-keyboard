@@ -18,10 +18,9 @@ public final class UsHidEntrySource implements HudKeyPickerDialog.EntrySource {
 
     private static HudKeyPickerDialog.KeyEntry entry(int androidCode) {
         String label = UsHidKeyboard.label(androidCode);
-        String actionLabel = UsHidKeyboard.actionLabel(androidCode);
-        String keywords = actionLabel + String.format(java.util.Locale.ROOT, " hid 0x%02X",
+        String keywords = label + String.format(java.util.Locale.ROOT, " hid 0x%02X",
                 UsHidKeyboard.usage(androidCode));
-        return new HudKeyPickerDialog.KeyEntry(label, actionLabel, keywords);
+        return new HudKeyPickerDialog.KeyEntry(label, UsHidKeyboard.actionLabel(androidCode), keywords);
     }
 
     @Override
