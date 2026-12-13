@@ -229,10 +229,17 @@ public final class RootInput {
      * nodes exactly as requested; unsupported key codes are ignored by the
      * kernel on devices without that capability.
      */
-    public void injectKey(int evdevCode, boolean down) {
-        if (evdevCode < 0) {
+    /**
+     * Presses / releases one key. HUD layouts store Android key codes (the
+     * supplied app's HID key space), which are converted to the Linux evdev
+     * code the virtual HID keyboard expects. Raw evdev codes (anything the HID
+     * translation does not know) are passed through unchanged.
+     */
+    public void injectKey(int storedCode, boolean down) {
+        if (storedCode < 0) {
             return;
         }
+        int evdevCode = HidKeyCodes.toEvdev(storedCode);
         if (!ready) {
             ensureStarted();
         }
@@ -250,7 +257,7 @@ public final class RootInput {
         }
         int[] values = new int[codes.size()];
         for (int i = 0; i < codes.size(); i++) {
-            values[i] = codes.get(i);
+            values[i] = HidKeyCodes.toEvdev(codes.get(i));
         }
         if (!ready) {
             ensureStarted();
