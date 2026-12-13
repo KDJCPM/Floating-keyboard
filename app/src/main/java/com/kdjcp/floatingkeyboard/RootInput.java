@@ -271,6 +271,10 @@ public final class RootInput {
         }
     }
 
+    /** Mouse HID axis codes follow the Linux REL_* constants. */
+    private static final int REL_HWHEEL = 6;
+    private static final int REL_WHEEL = 8;
+
     public void injectRelative(int relCode, int value) {
         if (relCode < 0 || value == 0) {
             return;
@@ -279,7 +283,13 @@ public final class RootInput {
             ensureStarted();
         }
         if (nativeMode) {
-            writeNative("R " + relCode + " " + value);
+            if (relCode == REL_WHEEL) {
+                writeNative("W " + value + " 0");
+            } else if (relCode == REL_HWHEEL) {
+                writeNative("W 0 " + value);
+            } else {
+                writeNative("R " + relCode + " " + value);
+            }
         } else if (ready) {
             queue.execute(() -> runOneShotSilently(activeSu,
                     buildRelativeCommand(relCode, value)));
@@ -339,13 +349,24 @@ public final class RootInput {
         }
     }
 
+    /**
+     * Types text as US keyboard HID keys. The supplied app's HID keyboard has no
+     * IME or composition support, so characters are typed key by key (Shift is
+     * added automatically for capitals and shifted symbols).
+     */
     public void sendText(String text) {
         if (text == null || text.isEmpty()) {
             return;
         }
-        String safe = text.replace("\n", " ").replace("\r", " ");
-        safe = safe.replace(" ", "%s");
-        runRootCommand("input text " + shellQuote(safe));
+        String flat = text.replace("\r", "\n").replace("\n", " ");
+        if (!ready) {
+            ensureStarted();
+        }
+        if (nativeMode) {
+            writeNative("T " + flat);
+        } else {
+            runRootCommand("input text " + shellQuote(flat.replace(" ", "%s")));
+        }
     }
 
     private static String buildRelativeCommand(int code, int value) {

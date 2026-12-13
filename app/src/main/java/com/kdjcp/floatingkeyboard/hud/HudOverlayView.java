@@ -1,6 +1,8 @@
 package com.kdjcp.floatingkeyboard.hud;
 
 import com.kdjcp.floatingkeyboard.R;
+import com.kdjcp.floatingkeyboard.hid.UsHidKeyboard;
+import com.kdjcp.floatingkeyboard.hid.UsKeyBridge;
 import com.kdjcp.floatingkeyboard.theme.M3;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -125,6 +127,8 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
     private FrameLayout mFloatingContainer;
     private LinearLayout mTopToolbar;
     private HudPropertyInspectorView mInspectorView;
+    private final HudKeyPickerDialog.EntrySource mHidEntrySource =
+            new com.kdjcp.floatingkeyboard.hid.UsHidEntrySource();
     private HudButton mInspectorSessionButton;
     private HudButton mInspectorOriginalButton;
     private HudLayout mInspectorSessionLayout;
@@ -688,6 +692,9 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                 // single picker dialog. Temporarily hide the inspector view
                 // while the modal picker is open to eliminate background clutter.
                 mInspectorView.setVisibility(GONE);
+                // Keys come from the supplied app's HID service: US keyboard
+                // keys converted to USB HID usages. Combo slots keep the same
+                // (Android key code) values.
                 HudKeyPickerDialog.show(getContext(), (action, displayLabel) -> {
                     mHasUnsavedChanges = true;
                     switch (targetSlot) {
@@ -722,7 +729,7 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                     if (mSelectedButton != null) {
                         mInspectorView.setVisibility(VISIBLE);
                     }
-                });
+                }, mHidEntrySource);
             }
 
             public void onCloseRequested() {
@@ -931,12 +938,81 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         });
         root.addView(btnClear, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)));
 
+        // Convert every binding of the current layout to US keyboard / HID key
+        // codes (the supplied app's HID service key space).
+        Button btnHid = createLayoutActionButton(ctx, "转换成 US 键盘 / HID 键位",
+                0xFF484848, 0xFFA39CB8, () -> {
+            dialog.dismiss();
+            mHasUnsavedChanges = true;
+            int converted = convertLayoutToUsHid(getActiveLayout());
+            selectButton(null, null);
+            rebuildActiveLayout();
+            Toast.makeText(ctx, "已转换 " + converted + " 个控件到 US 键盘 / HID 键位",
+                    Toast.LENGTH_SHORT).show();
+        });
+        LinearLayout.LayoutParams hidLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(38));
+        hidLp.topMargin = dp(6);
+        root.addView(btnHid, hidLp);
+
         mInspectorView.setVisibility(GONE);
         HudOverlayDialog.prepare(dialog);
         dialog.show();
         if (dialog.getWindow() != null) {
             dialog.getWindow().setLayout(dp(isLandscape ? 440 : 340), ViewGroup.LayoutParams.WRAP_CONTENT);
         }
+    }
+
+    /**
+     * Rewrites bindings from Linux evdev codes (Anland profiles) to the Android
+     * key codes the supplied app's HID keyboard service uses. Anland's picker
+     * is built from evdev codes, so the US/HID picker takes over afterwards.
+     */
+    private int convertLayoutToUsHid(HudLayout layout) {
+        int count = 0;
+        for (HudButton button : layout.floatingButtons) {
+            count += convertButtonToUsHid(button);
+            for (HudButton child : button.children) count += convertButtonToUsHid(child);
+        }
+        return count;
+    }
+
+    private int convertButtonToUsHid(HudButton button) {
+        int changed = 0;
+        if (convertAction(button.action)) changed++;
+        if (convertAction(button.popupAction)) changed++;
+        if (convertAction(button.longPressAction)) changed++;
+        if (convertAction(button.swipeLeftAction)) changed++;
+        if (convertAction(button.swipeRightAction)) changed++;
+        if (convertAction(button.swipeUpAction)) changed++;
+        if (convertAction(button.swipeDownAction)) changed++;
+        for (int slot = 2; slot <= 5; slot++) {
+            if (convertAction(button.directionalAction(slot))) changed++;
+        }
+        return changed;
+    }
+
+    private static boolean convertAction(HudAction action) {
+        if (action == null) return false;
+        if (HudAction.TYPE_KEY.equals(action.type) || HudAction.TYPE_MODIFIER.equals(action.type)) {
+            int android = UsKeyBridge.evdevToAndroid(action.code);
+            if (android > 0 && android != action.code) {
+                action.code = android;
+                if (UsHidKeyboard.isModifier(android)) action.type = HudAction.TYPE_MODIFIER;
+                return true;
+            }
+        } else if (HudAction.TYPE_COMBO.equals(action.type)) {
+            boolean changed = false;
+            for (int i = 0; i < action.comboKeys.size(); i++) {
+                int android = UsKeyBridge.evdevToAndroid(action.comboKeys.get(i));
+                if (android > 0 && android != action.comboKeys.get(i)) {
+                    action.comboKeys.set(i, android);
+                    changed = true;
+                }
+            }
+            return changed;
+        }
+        return false;
     }
 
     private Button createLayoutActionButton(Context ctx, String text, int bgColor, int textColor, Runnable onClick) {

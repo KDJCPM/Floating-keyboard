@@ -1,6 +1,7 @@
 package com.kdjcp.floatingkeyboard.hud;
 
 import com.kdjcp.floatingkeyboard.R;
+import com.kdjcp.floatingkeyboard.hid.KeyAndroid;
 import com.kdjcp.floatingkeyboard.theme.M3;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -59,13 +60,43 @@ public final class HudKeyPickerDialog {
         return sb.toString();
     }
 
-    private static final class KeyEntry {
+    static final class KeyEntry {
         final String label;
         final HudAction action;
+        /** Extra keywords matched by the search box (e.g. HID usage). */
+        final String keywords;
         KeyEntry(String label, HudAction action) {
+            this(label, action, "");
+        }
+        KeyEntry(String label, HudAction action, String keywords) {
             this.label = label;
             this.action = action;
+            this.keywords = keywords == null ? "" : keywords;
         }
+    }
+
+    /**
+     * Where the KEYS and MODS & SYS tabs get their entries. Anland's own
+     * picker uses Linux evdev codes; the HID variant supplies Android key codes
+     * converted to USB HID usages.
+     */
+    interface EntrySource {
+        List<KeyEntry> keys();
+        List<KeyEntry> modsAndSystem(Context context);
+    }
+
+    private static EntrySource anlandEntries() {
+        return new EntrySource() {
+            @Override
+            public List<KeyEntry> keys() {
+                return getStandardKeys();
+            }
+
+            @Override
+            public List<KeyEntry> modsAndSystem(Context context) {
+                return getModsAndSystemKeys(context);
+            }
+        };
     }
 
     public static void show(Context context, OnActionSelectedListener listener) {
@@ -73,6 +104,11 @@ public final class HudKeyPickerDialog {
     }
 
     public static void show(Context context, OnActionSelectedListener listener, Runnable onDismiss) {
+        show(context, listener, onDismiss, anlandEntries());
+    }
+
+    public static void show(Context context, OnActionSelectedListener listener, Runnable onDismiss,
+                            EntrySource entries) {
         AlertDialog.Builder builder = new AlertDialog.Builder(context, AlertDialog.THEME_DEVICE_DEFAULT_DARK);
 
         LinearLayout root = new LinearLayout(context);
@@ -204,19 +240,20 @@ public final class HudKeyPickerDialog {
         final Runnable refreshCurrentTab = () -> {
             String query = searchInput.getText() != null ? searchInput.getText().toString().trim().toLowerCase(java.util.Locale.ROOT) : "";
             List<KeyEntry> source;
-            if (activeTab[0] == 0) source = getStandardKeys();
+            if (activeTab[0] == 0) source = entries.keys();
             else if (activeTab[0] == 3) {
                 source = new ArrayList<>();
                 for (ProjectionAction action : ProjectionAction.values())
                     source.add(new KeyEntry(context.getString(action.label), action.binding()));
-            } else source = getModsAndSystemKeys(context);
+            } else source = entries.modsAndSystem(context);
             List<KeyEntry> filtered = new ArrayList<>();
             if (query.isEmpty()) {
                 filtered.addAll(source);
             } else {
                 for (KeyEntry e : source) {
                     if (e.label.toLowerCase(java.util.Locale.ROOT).contains(query)
-                            || e.action.systemCommand.contains(query)) {
+                            || e.action.systemCommand.contains(query)
+                            || e.keywords.toLowerCase(java.util.Locale.ROOT).contains(query)) {
                         filtered.add(e);
                     }
                 }
@@ -478,10 +515,10 @@ public final class HudKeyPickerDialog {
             char ch = (char) ('A' + i);
             list.add(new KeyEntry(String.valueOf(ch), HudAction.key(letterCodes[i])));
         }
-        // Numbers 0-9
-        int[] numCodes = {11, 2, 3, 4, 5, 6, 7, 8, 9, 10};
-        for (int i = 0; i <= 9; i++) {
-            list.add(new KeyEntry(String.valueOf(i), HudAction.key(numCodes[i])));
+        // Number row in US order 1..0
+        int[] numCodes = KeyAndroid.NUM_ROW;
+        for (int i = 0; i < numCodes.length; i++) {
+            list.add(new KeyEntry(String.valueOf((i + 1) % 10), HudAction.key(numCodes[i])));
         }
         // F1-F12
         int[] fCodes = {59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 87, 88};

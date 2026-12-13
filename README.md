@@ -215,3 +215,23 @@ App 不申请网络权限，不上传布局或输入数据。
 ## 免责声明
 
 本项目涉及 Root、su 和直接写 Linux 输入设备节点。请自行承担设备变砖、输入异常、数据丢失或保修失效的风险。不要将本项目用于未经授权的设备控制。
+
+## 0.1：按键与 HID 服务对齐「蓝牙键盘和鼠标」
+
+按键字符串改为**Android 按键码**，由与「蓝牙键盘和鼠标」相同的 HID 逻辑转换为 USB HID 键盘用法（HID Usage Tables 0x07）：
+
+| 项目 | 值 |
+| --- | --- |
+| 左/右 Shift | KEYCODE_SHIFT_LEFT 59 / KEYCODE_SHIFT_RIGHT 60 → HID 0x02 / 0x20 |
+| 左/右 Ctrl | KEYCODE_CTRL_LEFT 113 / KEYCODE_CTRL_RIGHT 114 → HID 0x01 / 0x10 |
+| 左/右 Alt | KEYCODE_ALT_LEFT 57 / KEYCODE_ALT_RIGHT 58 → HID 0x04 / 0x40 |
+| 左/右 Super | KEYCODE_META_LEFT 117 / KEYCODE_META_RIGHT 118 → HID 0x08 / 0x80 |
+| 字母 A–Z | 29–54 → HID 0x04–0x1D |
+| 数字行（US 顺序 1…0） | 8–16, 7 → HID 0x1E–0x26, 0x27 |
+| 标点 `` ` - = [ ] \ ; ' , . / `` | 68, 69, 70, 71, 72, 73, 74, 75, 55, 56, 76 → HID 0x35, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x33, 0x34, 0x36, 0x37, 0x38 |
+
+- 按键选择器（KEYS / MODS & SYS）改为 US 键盘布局，修饰键区分左右，搜索可匹配 HID 用法码。
+- 组合键构建器同样使用 Android 按键码与左右修饰键。
+- 文本输入按 US 键盘逐键发送，大写与 Shift 符号自动加 Shift。
+- 根进程 `libfkinject.so` 按 HID 服务创建两个 USB HID 设备：键盘（`Floating Keyboard HID Keyboard`，报告含修饰键字节 + 6 个键槽语义）与鼠标（`Floating Keyboard HID Mouse`，5 键 + 相对 X/Y + 滚轮/横向滚轮）。
+- 编辑器 `LAYOUT` 菜单新增「转换成 US 键盘 / HID 键位」，可把 Anland evdev 布局一次性转换为 Android/HID 按键码。
