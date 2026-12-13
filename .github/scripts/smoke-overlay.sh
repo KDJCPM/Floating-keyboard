@@ -59,12 +59,10 @@ tap_text /tmp/add-sheet.xml 'Key button'
 sleep 1
 dump /tmp/after-add.xml
 
-# The Anland editor must recover from its property inspector being shown:
-# tapping SAVE / EXIT must still reach the editor toolbar afterwards.
-dump /tmp/inspector-state.xml
-: > /tmp/inspector-state.txt
-if grep -qE 'Display Label|PROPERTIES' /tmp/inspector-state.xml; then echo "inspector=visible" >> /tmp/inspector-state.txt; fi
-echo done
+# Selecting a control must bring up its CUSTOM / COPY / DEL menu.
+if ! grep -qE 'PROPERTIES|Display Label|Width' /tmp/after-add.xml; then
+  echo 'NO EDIT MENU AFTER SELECTING CONTROL'
+fi
 
 # Save and exit through Anland's own toolbar.
 tap_text /tmp/after-add.xml 'SAVE'
