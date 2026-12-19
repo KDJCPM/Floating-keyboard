@@ -106,5 +106,14 @@ if ! echo "$HID_READY" | grep -qE 'READY [0-9]+ 1 1'; then
   echo "VIRTUAL HID DEVICES NOT CREATED"
   exit 1
 fi
+# Modifier chord + release through the helper must be accepted without a crash
+# (Ctrl down, C down, C up, Ctrl up). This exercises the same K commands the
+# HUD uses for a held modifier + key.
+KEY_RUN=$(adb shell '(echo "K 29 1"; sleep 0.1; echo "K 46 1"; sleep 0.1; echo "K 46 0"; echo "K 29 0"; sleep 0.1; echo Q) | /data/local/tmp/fkinject' 2>&1 | tr -d '\r')
+echo "$KEY_RUN"
+if ! echo "$KEY_RUN" | grep -qE 'READY [0-9]+ 1 1'; then
+  echo "VIRTUAL HID KEY COMMANDS FAILED"
+  exit 1
+fi
 echo 'VIRTUAL HID SMOKE OK'
 echo 'ANLAND HUD EDITOR SMOKE OK'

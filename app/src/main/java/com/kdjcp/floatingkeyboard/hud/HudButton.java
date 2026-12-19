@@ -81,14 +81,13 @@ public final class HudButton {
     // Action mappings
     public HudAction action = new HudAction();
     /** Defer the primary action until release, allowing an upward swipe to replace it. */
-    /** Automatic: keys hold while pressed, modifiers tap-latch, others tap. */
-    public static final String HOLD_MODE_AUTO = "";
-    /** Hold while pressed, release on touch up (games / continuous input). */
-    public static final String HOLD_MODE_HOLD = "hold";
-    /** Press on touch down and release the modifier latch on touch up. */
-    public static final String HOLD_MODE_MODIFIER_LATCH = "modifier_latch";
-
     public boolean sendOnRelease = false;
+    /** Default: keys and mouse buttons hold while pressed. */
+    public static final String HOLD_MODE_AUTO = "";
+    /** Hold while pressed, release on touch up (same as the default for keys). */
+    public static final String HOLD_MODE_HOLD = "hold";
+    /** Explicit opt-out: tap on touch down instead of holding (legacy behaviour). */
+    public static final String HOLD_MODE_TAP = "tap";
     /** {@link HudButtonPress} hold mode; empty means the automatic choice. */
     public String holdMode = HOLD_MODE_AUTO;
 
@@ -130,32 +129,26 @@ public final class HudButton {
 
     public HudButton() {}
 
+    /** Whether the primary action is a key / mouse button that can be held. */
+    public boolean isHoldable() {
+        return !sendOnRelease && HudAction.isHoldable(action);
+    }
+
     /**
      * Hold behaviour of this button while a finger is on it.
      *
-     * <p>Ordinary keys are held down exactly like a physical key, so games and
-     * long presses work. Buttons that fire a command, opt into "send on release",
-     * or carry popup / long-press / swipe bindings keep the single-tap style
-     * unless the user explicitly selects hold.</p>
+     * <p>Keys, modifiers, combos and mouse buttons behave like physical keys:
+     * touch down presses, touch up releases. A tap is a short press/release
+     * pair and a long press keeps the key held. Command widgets and buttons
+     * with "send on release" keep the single-tap style so popup/swipe gestures
+     * can replace their primary action. {@link #HOLD_MODE_TAP} opts a key back
+     * into tap-on-down behaviour.</p>
      */
     public int resolveHoldMode() {
-        if (action == null || sendOnRelease) {
+        if (!isHoldable() || HOLD_MODE_TAP.equals(holdMode)) {
             return HudButtonPress.HOLD_NONE;
         }
-        boolean hasOtherGestures = popupAction != null || longPressAction != null
-                || swipeLeftAction != null || swipeRightAction != null
-                || swipeUpAction != null || swipeDownAction != null;
-        boolean explicitHold = HOLD_MODE_HOLD.equals(holdMode)
-                || HOLD_MODE_MODIFIER_LATCH.equals(holdMode);
-        if (hasOtherGestures && !explicitHold) {
-            return HudButtonPress.HOLD_NONE;
-        }
-        if (HudAction.TYPE_KEY.equals(action.type) || HudAction.TYPE_MODIFIER.equals(action.type)) {
-            return HOLD_MODE_MODIFIER_LATCH.equals(holdMode)
-                    ? HudButtonPress.HOLD_MODIFIER_LATCH
-                    : HudButtonPress.HOLD_KEY;
-        }
-        return HudButtonPress.HOLD_NONE;
+        return HudButtonPress.HOLD_KEY;
     }
 
     public HudAction directionalAction(int slot) {
@@ -310,6 +303,11 @@ public final class HudButton {
         b.sendOnRelease = obj.optBoolean("send_on_release",
                 ((b.popupAction != null || b.longPressAction != null) && !b.action.repeat));
         b.holdMode = obj.optString("hold_mode", HOLD_MODE_AUTO);
+        // "modifier_latch" and other legacy values now use the default hold
+        // behaviour; only the explicit tap opt-out is kept.
+        if (!HOLD_MODE_HOLD.equals(b.holdMode) && !HOLD_MODE_TAP.equals(b.holdMode)) {
+            b.holdMode = HOLD_MODE_AUTO;
+        }
 
         if (obj.has("swipe_left")) b.swipeLeftAction = dropRemovedProjectionAction(HudAction.fromJSON(obj.optJSONObject("swipe_left")));
         if (obj.has("swipe_right")) b.swipeRightAction = dropRemovedProjectionAction(HudAction.fromJSON(obj.optJSONObject("swipe_right")));

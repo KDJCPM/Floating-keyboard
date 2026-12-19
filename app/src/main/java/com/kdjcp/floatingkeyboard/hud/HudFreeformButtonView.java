@@ -22,6 +22,12 @@ public final class HudFreeformButtonView extends View {
         void onPopupTrigger(HudButton button);
         /** A configured long-press action was triggered. */
         default void onButtonLongPress(HudButton button) {}
+        /** Typematic repeat tick while a key is held ("Repeat while held"). */
+        default void onButtonRepeat(HudButton button) {}
+        /** A held press was cancelled (gesture, detach, disabled): release it. */
+        default void onButtonCancel(HudButton button) {
+            onButtonPress(button, false);
+        }
     }
 
     /** Movement that cancels a pending long press, in dp. */
@@ -53,14 +59,14 @@ public final class HudFreeformButtonView extends View {
     // Hold behaviour. A key is held down while the finger is on it, exactly like
     // a physical keyboard key, so games see a continuous press. With "repeat"
     // enabled the key is also re-tapped at the system typematic rate for text
-    // fields that only read key presses.
+    // fields that only read key presses; the key stays held between ticks.
     private static final long REPEAT_INITIAL_DELAY_MS = 320L;
     private static final long REPEAT_INTERVAL_MS = 60L;
     private final Handler mRepeatHandler = new Handler(Looper.getMainLooper());
     private final Runnable mRepeatTick = new Runnable() {
         @Override public void run() {
-            if (!mIsPressed || mListener == null) return;
-            mPress.repeat(HudFreeformButtonView.this::sendPrimaryTap);
+            if (!mIsPressed || mListener == null || !mPress.isHeld()) return;
+            mListener.onButtonRepeat(mModel);
             mRepeatHandler.postDelayed(this, REPEAT_INTERVAL_MS);
         }
     };
@@ -69,6 +75,8 @@ public final class HudFreeformButtonView extends View {
         @Override public void run() {
             if (!mIsPressed || !mLongPressArmed) return;
             mLongPressFired = true;
+            // A long-press binding replaces the key hold: release first, then act.
+            releaseHeldKey(false);
             mPress.cancel();
             stopRepeat();
             if (isHapticEnabled()) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
@@ -113,12 +121,27 @@ public final class HudFreeformButtonView extends View {
 
     /** Applied after the editor changes the hold setting of this key. */
     public void setHoldMode(int mode) {
+        if (mPress.isHeld() && mode != HudButtonPress.HOLD_KEY) {
+            // Never leave a key stuck down if the style changes mid-press.
+            releaseHeldKey(true);
+            mPress.cancel();
+        }
         mPress.setHoldMode(mode);
     }
 
     public void setInEditMode(boolean editMode) {
         mInEditMode = editMode;
-        if (editMode) stopRepeat();
+        if (editMode) {
+            mIsPressed = false;
+            releaseHeldKey(true);
+            mPress.cancel();
+            stopRepeat();
+            dropLongPress();
+        }
+    }
+
+    private void notifyPress(boolean down) {
+        if (mListener != null) mListener.onButtonPress(mModel, down);
     }
 
     private void sendPrimaryTap() {
@@ -130,6 +153,7 @@ public final class HudFreeformButtonView extends View {
     @Override
     protected void onDetachedFromWindow() {
         mIsPressed = false;
+        releaseHeldKey(true);
         mPress.cancel();
         stopRepeat();
         dropLongPress();
@@ -273,24 +297,15 @@ public final class HudFreeformButtonView extends View {
     }
 
     /**
-     * Releases the key if this gesture holds it. {@code onRelease} sends the key
-     * up through the normal listener path so modifiers and repeat stay correct.
+     * Releases the key if this gesture holds it. {@code canceled} marks a
+     * gesture/detach release, so a modifier does not turn into a sticky latch.
      */
-    /**
-     * A press that turns into a swipe/popup gesture must not stay pressed: the
-     * key is released before the simulated tap runs.
-     */
-    private void releaseHeldKey() {
-        if (mPress.isHeld()) {
-            mPress.cancel();
-            if (mListener != null) mListener.onButtonPress(mModel, false);
-        }
-    }
-
-    private void releaseHold(Runnable onRelease) {
-        releaseHeldKey();
+    private void releaseHeldKey(boolean canceled) {
+        if (!mPress.isHeld()) return;
         mPress.cancel();
-        if (onRelease != null) onRelease.run();
+        if (mListener == null) return;
+        if (canceled) mListener.onButtonCancel(mModel);
+        else mListener.onButtonPress(mModel, false);
     }
 
     @Override
@@ -298,7 +313,8 @@ public final class HudFreeformButtonView extends View {
         super.setEnabled(enabled);
         if (!enabled) {
             mIsPressed = false;
-            releaseHold(null);
+            releaseHeldKey(true);
+            mPress.cancel();
             stopRepeat();
             dropLongPress();
         }
@@ -328,7 +344,9 @@ public final class HudFreeformButtonView extends View {
                     mRepeatHandler.postDelayed(mLongPressTick, Math.max(HudButton.LONG_PRESS_MIN_MS,
                             Math.min(HudButton.LONG_PRESS_MAX_MS, mModel.longPressMs)));
                 }
-                mPress.down(mModel.sendOnRelease, this::sendPrimaryTap);
+                // Keys press on touch down (hold style); commands tap on down;
+                // "send on release" buttons wait for ACTION_UP.
+                mPress.down(mModel.sendOnRelease, () -> notifyPress(true), this::sendPrimaryTap);
                 startRepeat();
                 return true;
 
@@ -341,6 +359,9 @@ public final class HudFreeformButtonView extends View {
                     mIsPressed = false;
                     stopRepeat();
                     dropLongPress();
+                    // The upward swipe replaces the key: release it first so a
+                    // modifier does not latch and a held key does not stick.
+                    releaseHeldKey(true);
                     mPress.cancel();
                     if (isHapticEnabled()) performHapticFeedback(HapticFeedbackConstants.CONFIRM);
                     invalidate();
@@ -359,19 +380,22 @@ public final class HudFreeformButtonView extends View {
                 invalidate();
                 if (mLongPressFired) {
                     mLongPressFired = false;
+                    mPress.cancel();
                     return true;   // the hold already did its job
                 }
                 if (canceled) {
-                    // A cancellation must trigger a deferred tap, but a held
-                    // key still has to be released or it would stay stuck down.
-                    releaseHold(this::sendPrimaryTap);
+                    // A cancelled gesture must never trigger a deferred tap, but
+                    // a held key still has to be released or it would stick down.
+                    releaseHeldKey(true);
+                    mPress.cancel();
                     return true;
                 }
                 if (mPopupTriggered) {
-                    mPress.up(false);
+                    mPress.cancel();
                     return true;
                 }
-                mPress.up(false);
+                mPress.up(mModel.sendOnRelease, false,
+                        () -> notifyPress(false), this::sendPrimaryTap);
                 return true;
         }
         return super.onTouchEvent(event);

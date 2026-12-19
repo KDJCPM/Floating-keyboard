@@ -3,66 +3,81 @@ package com.kdjcp.floatingkeyboard.hud;
 /**
  * Tracks one button gesture.
  *
- * <p>Physical keyboards hold a key down until it is released, and games rely on
- * that (a held "run" key keeps moving). A HUD key now does the same: down sends
- * a key press, up sends the release, and the repeat tick only re-taps keys that
- * opt into typematic repeat. Command widgets and keys that opted into
+ * <p>Keys behave like physical keyboard keys: touch down presses the key and
+ * touch up releases it. A short tap is therefore a complete press/release pair,
+ * while a long press keeps the key held down until the finger lifts (games and
+ * repeat-style input rely on this). Command widgets and buttons that opt into
  * "send on release" keep the single-tap behaviour.</p>
  */
 public final class HudButtonPress {
 
     public static final int HOLD_NONE = 0;
-    /** Press on touch down, release on touch up: continuous input / game hold. */
+    /** Press on touch down, release on touch up: physical key / game hold. */
     public static final int HOLD_KEY = 1;
-    /** Tap style latched modifier: press on down, own latch released on up. */
-    public static final int HOLD_MODIFIER_LATCH = 2;
 
     private boolean active;
-    private int holdMode = HOLD_NONE;
-    /** True while a key is physically held down on the virtual keyboard. */
     private boolean held;
+    private int holdMode = HOLD_NONE;
 
     public void setHoldMode(int mode) {
-        if (holdMode == mode) return;
-        if (held) {
-            // Never leave a key stuck down when the style changes mid-press.
-            active = false;
-        }
-        holdMode = mode;
+        holdMode = mode == HOLD_KEY ? HOLD_KEY : HOLD_NONE;
     }
 
     public boolean holdsDown() {
         return holdMode == HOLD_KEY;
     }
 
-    /** Primary action on touch down. */
-    public void down(boolean releaseMode, Runnable tap) {
+    public boolean isHeld() {
+        return held;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    /**
+     * Touch down. Runs {@code press} for hold-style keys, or {@code tap} for
+     * click-style actions. Returns true when the press is being held.
+     */
+    public boolean down(boolean releaseMode, Runnable press, Runnable tap) {
         active = true;
-        held = holdMode == HOLD_KEY && !releaseMode;
-        if (releaseMode || holdMode == HOLD_NONE) tap.run();
+        held = false;
+        if (releaseMode) {
+            // "Send on release": wait for touch up so a gesture can replace it.
+            return false;
+        }
+        if (holdMode == HOLD_KEY) {
+            press.run();
+            held = true;
+            return true;
+        }
+        tap.run();
+        return false;
     }
 
-    /** Typematic retap while held ("Repeat while held"). */
-    public void repeat(Runnable tap) {
-        if (active && holdMode == HOLD_KEY) tap.run();
-    }
-
-    /** Touch up: keys that press on release fire their deferred tap. */
-    public void up(boolean canceled) {
+    /**
+     * Touch up. Sends the release for a held key, or runs the deferred tap for
+     * "send on release" actions. Cancelled gestures only release a held key.
+     */
+    public void up(boolean releaseMode, boolean canceled, Runnable release, Runnable tap) {
         boolean wasActive = active;
+        boolean wasHeld = held;
         active = false;
         held = false;
-        if (!wasActive || canceled) return;
-        if (holdMode == HOLD_KEY) return;
+        if (!wasActive) {
+            return;
+        }
+        if (wasHeld) {
+            release.run();
+            return;
+        }
+        if (releaseMode && !canceled) {
+            tap.run();
+        }
     }
 
     public void cancel() {
         active = false;
         held = false;
-    }
-
-    /** Whether a press currently owns the virtual key (needs a release). */
-    public boolean isHeld() {
-        return held;
     }
 }

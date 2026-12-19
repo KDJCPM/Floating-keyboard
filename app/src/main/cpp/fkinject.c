@@ -78,6 +78,10 @@ static int create_virtual_keyboard(void) {
         return -1;
     }
     ioctl(fd, UI_SET_EVBIT, EV_KEY);
+    // Let the input core / Android generate typematic repeats for held keys, so
+    // a long press behaves like holding a physical keyboard key in text fields
+    // too (games get the continuous held state either way).
+    ioctl(fd, UI_SET_EVBIT, EV_REP);
     // Expose the full Linux key range so imported Anland layouts can bind any
     // standard key, not just the keys present on a phone's physical keyboard.
     for (int code = 1; code <= KEY_MAX; ++code) {

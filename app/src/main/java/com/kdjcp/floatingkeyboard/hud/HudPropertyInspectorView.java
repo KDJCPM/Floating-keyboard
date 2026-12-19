@@ -849,6 +849,7 @@ public final class HudPropertyInspectorView extends LinearLayout {
         mSendModeGroup.setOnCheckedChangeListener((group, checkedId) -> {
             if (mIsProgrammaticChange || mActiveButton == null) return;
             mActiveButton.sendOnRelease = (checkedId == mSendOnRelease.getId());
+            updateHoldSwitch();
             if (mCallback != null) mCallback.onModelChanged(mActiveButton);
         });
         content.addView(mSendModeGroup);
@@ -866,15 +867,15 @@ public final class HudPropertyInspectorView extends LinearLayout {
         });
         content.addView(mRepeatSwitch);
 
-        // Hold style: keys stay pressed while touched (games / continuous input)
-        // instead of the tap default.
+        // Hold style: keys and mouse buttons stay pressed while touched (games /
+        // continuous input) instead of the legacy tap-on-down behaviour.
         mHoldSwitch = new Switch(getContext());
         mHoldSwitch.setText(R.string.hud_hold_key_while_pressed);
         mHoldSwitch.setTextColor(0xFFCCCCCC);
         mHoldSwitch.setTextSize(11);
         mHoldSwitch.setOnCheckedChangeListener((v, checked) -> {
             if (mIsProgrammaticChange || mActiveButton == null) return;
-            mActiveButton.holdMode = checked ? HudButton.HOLD_MODE_HOLD : HudButton.HOLD_MODE_AUTO;
+            mActiveButton.holdMode = checked ? HudButton.HOLD_MODE_HOLD : HudButton.HOLD_MODE_TAP;
             if (mCallback != null) mCallback.onModelChanged(mActiveButton);
         });
         content.addView(mHoldSwitch);
@@ -1424,6 +1425,17 @@ public final class HudPropertyInspectorView extends LinearLayout {
         }
     }
 
+    /**
+     * The hold switch reflects the real behaviour: key-like actions hold by
+     * default, "send on release" buttons do not hold (their tap is deferred),
+     * and an explicit tap mode turns holding off.
+     */
+    private void updateHoldSwitch() {
+        if (mHoldSwitch == null || mActiveButton == null) return;
+        mHoldSwitch.setEnabled(mActiveButton.isHoldable());
+        mHoldSwitch.setChecked(mActiveButton.resolveHoldMode() == HudButtonPress.HOLD_KEY);
+    }
+
     public void bindButton(HudButton b) {
         this.mActiveButton = b;
         if (b == null) {
@@ -1526,6 +1538,7 @@ public final class HudPropertyInspectorView extends LinearLayout {
             if (mBtnPickMainAction != null) mBtnPickMainAction.setVisibility(hideStandardKeys ? GONE : VISIBLE);
             if (mSendModeGroup != null) mSendModeGroup.setVisibility(hideStandardKeys ? GONE : VISIBLE);
             if (mRepeatSwitch != null) mRepeatSwitch.setVisibility(hideStandardKeys ? GONE : VISIBLE);
+            if (mHoldSwitch != null) mHoldSwitch.setVisibility(hideStandardKeys ? GONE : VISIBLE);
             if (mSectionPopupAction != null) mSectionPopupAction.setVisibility(hideStandardKeys ? GONE : VISIBLE);
             if (mBtnPickPopupAction != null) mBtnPickPopupAction.setVisibility(hideStandardKeys ? GONE : VISIBLE);
             if (mSectionLongPressAction != null) mSectionLongPressAction.setVisibility(hideStandardKeys ? GONE : VISIBLE);
@@ -1548,8 +1561,8 @@ public final class HudPropertyInspectorView extends LinearLayout {
             }
             if (mRepeatSwitch != null && b.action != null) {
                 mRepeatSwitch.setChecked(b.action.repeat);
-            mHoldSwitch.setChecked(HudButton.HOLD_MODE_HOLD.equals(b.holdMode));
             }
+            updateHoldSwitch();
             if (mHapticSwitch != null) {
                 mHapticSwitch.setChecked(b.hapticEnabled);
             }

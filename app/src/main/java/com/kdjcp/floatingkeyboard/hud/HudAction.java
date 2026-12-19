@@ -69,6 +69,29 @@ public final class HudAction {
         return a;
     }
 
+    /** System actions that are real mouse buttons (press/hold/release). */
+    public static boolean isMouseButtonCommand(String command) {
+        return "mouse_left".equals(command) || "mouse_right".equals(command)
+                || "mouse_middle".equals(command);
+    }
+
+    /** Linux BTN_* code of a mouse-button system action. */
+    public static int mouseButtonCode(String command) {
+        if ("mouse_right".equals(command)) return 0x111;
+        if ("mouse_middle".equals(command)) return 0x112;
+        return 0x110;
+    }
+
+    /** Whether this action is a key/mouse button that can be held while pressed. */
+    public static boolean isHoldable(HudAction action) {
+        if (action == null) return false;
+        if (TYPE_KEY.equals(action.type) || TYPE_MODIFIER.equals(action.type)
+                || TYPE_COMBO.equals(action.type)) {
+            return true;
+        }
+        return TYPE_SYSTEM.equals(action.type) && isMouseButtonCommand(action.systemCommand);
+    }
+
     static boolean isRemovedDeckCommand(JSONObject obj) {
         if (obj == null || !TYPE_SYSTEM.equals(obj.optString("type"))) return false;
         String command = obj.optString("command");

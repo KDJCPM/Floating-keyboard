@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.PixelFormat;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -15,10 +16,10 @@ import com.kdjcp.floatingkeyboard.hud.HudDpadView;
 import com.kdjcp.floatingkeyboard.hud.HudFreeformButtonView;
 import com.kdjcp.floatingkeyboard.hud.HudGroupView;
 import com.kdjcp.floatingkeyboard.hud.HudLayout;
-import com.kdjcp.floatingkeyboard.hud.HudOverlayView;
 import com.kdjcp.floatingkeyboard.hud.HudProfileStore;
 import com.kdjcp.floatingkeyboard.hud.HudScrollBarView;
 import com.kdjcp.floatingkeyboard.hud.HudTouchpadView;
+import com.kdjcp.floatingkeyboard.hud.ModifierLatch;
 import com.kdjcp.floatingkeyboard.hud.ProjectionAction;
 import com.kdjcp.floatingkeyboard.hud.SuperGestureButtonView;
 import com.kdjcp.floatingkeyboard.hud.TrackpointNubView;
@@ -38,12 +39,6 @@ public final class AnlandHudLive {
         void onOpenSettings();
     }
 
-    private static final class ModState {
-        boolean active;
-        boolean locked;
-        int evdev;
-    }
-
     private final Context context;
     private final WindowManager windowManager;
     private final AnlandHudHost host;
@@ -51,7 +46,11 @@ public final class AnlandHudLive {
     private final List<View> windows = new ArrayList<>();
     /** Freeform key views by model id, so hold settings can be refreshed live. */
     private final Map<String, HudFreeformButtonView> keyViews = new LinkedHashMap<>();
-    private final Map<Integer, ModState> modifiers = new LinkedHashMap<>();
+    /** Modifier button views by evdev code, so the latched state can be shown. */
+    private final Map<Integer, List<HudFreeformButtonView>> modifierViews = new LinkedHashMap<>();
+    private final ModifierLatch modifierLatch = new ModifierLatch();
+    /** Bound lazily: the host is created in the constructor, after field init. */
+    private final ModifierLatch.Sender modifierSender = (action, evdev) -> host.sendKey(action, evdev);
     private boolean attached;
     private boolean hidden;
 
@@ -94,7 +93,8 @@ public final class AnlandHudLive {
 
     private void hideInternal() {
         attached = false;
-        resetModifiers();
+        modifierLatch.reset(modifierSender);
+        refreshModifierHighlights();
         for (int i = windows.size() - 1; i >= 0; i--) {
             try {
                 windowManager.removeViewImmediate(windows.get(i));
@@ -104,6 +104,7 @@ public final class AnlandHudLive {
         }
         windows.clear();
         keyViews.clear();
+        modifierViews.clear();
     }
 
     /**
@@ -137,9 +138,6 @@ public final class AnlandHudLive {
     private void addWindow(HudButton model) {
         View view = createWidgetView(model);
         if (view == null) return;
-        if (view instanceof HudFreeformButtonView && model.id != null) {
-            keyViews.put(model.id, (HudFreeformButtonView) view);
-        }
         int width = Math.max(1, Ui.dp(context, model.widthDp));
         int height = Math.max(1, Ui.dp(context, model.heightDp));
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
@@ -188,8 +186,7 @@ public final class AnlandHudLive {
                 @Override
                 public void onPointerClick(int buttonCode) {
                     int code = (buttonCode == 2) ? 0x111 : (buttonCode == 3 ? 0x112 : 0x110);
-                    host.sendMouseButton(code, true);
-                    main.postDelayed(() -> host.sendMouseButton(code, false), 50);
+                    clickMouse(code);
                 }
 
                 @Override
@@ -233,14 +230,20 @@ public final class AnlandHudLive {
                 @Override
                 public void onPointerClick(int buttonCode) {
                     int code = (buttonCode == 2) ? 0x111 : (buttonCode == 3 ? 0x112 : 0x110);
-                    host.sendMouseButton(code, true);
-                    main.postDelayed(() -> host.sendMouseButton(code, false), 50);
+                    clickMouse(code);
                 }
 
                 @Override
                 public void onPointerButton(int buttonCode, boolean pressed) {
                     int code = (buttonCode == 2) ? 0x111 : (buttonCode == 3 ? 0x112 : 0x110);
-                    host.sendMouseButton(code, pressed);
+                    if (pressed) {
+                        modifierLatch.markUsed();
+                        host.sendMouseButton(code, true);
+                    } else {
+                        host.sendMouseButton(code, false);
+                        modifierLatch.releaseLatched(modifierSender);
+                        refreshModifierHighlights();
+                    }
                 }
 
                 @Override
@@ -257,7 +260,16 @@ public final class AnlandHudLive {
             });
         }
         if (HudButton.WIDGET_DPAD.equals(button.widgetType)) {
-            HudDpadInput input = new HudDpadInput((action, code) -> host.sendKey(action, code));
+            HudDpadInput input = new HudDpadInput((action, code) -> {
+                if (action == 0) {
+                    modifierLatch.markUsed();
+                    host.sendKey(0, code);
+                } else {
+                    host.sendKey(1, code);
+                    modifierLatch.releaseLatched(modifierSender);
+                    refreshModifierHighlights();
+                }
+            });
             HudDpadView view = new HudDpadView(context, button, (direction, pressed) -> {
                 int slot;
                 switch (direction) {
@@ -282,31 +294,104 @@ public final class AnlandHudLive {
         HudFreeformButtonView view = new HudFreeformButtonView(
                 context, button, keyButtonListener);
         view.setInEditMode(false);
+        registerKeyView(button, view);
         return view;
+    }
+
+    /** Maps a freeform key view for live hold updates and modifier highlights. */
+    private void registerKeyView(HudButton button, HudFreeformButtonView view) {
+        if (button == null || view == null) return;
+        if (button.id != null) keyViews.put(button.id, view);
+        if (button.action != null && HudAction.TYPE_MODIFIER.equals(button.action.type)) {
+            List<HudFreeformButtonView> views = modifierViews.get(button.action.code);
+            if (views == null) {
+                views = new ArrayList<>();
+                modifierViews.put(button.action.code, views);
+            }
+            views.add(view);
+        }
     }
 
     private final HudFreeformButtonView.ButtonActionListener keyButtonListener =
             new HudFreeformButtonView.ButtonActionListener() {
                 @Override
                 public void onButtonPress(HudButton button, boolean down) {
-                    if (HudAction.TYPE_MODIFIER.equals(button.action.type)) {
+                    if (button == null || button.action == null) return;
+                    HudAction action = button.action;
+                    if (HudAction.TYPE_MODIFIER.equals(action.type)) {
                         // Each side is its own evdev key: CTRL (L) and CTRL (R)
-                        // latch independently and the next key sees that side.
-                        // Touch up also arrives for the press/release pair sent
-                        // on down for a latching tap, so only the latching style
-                        // releases here; hold-style modifiers keep their latch
-                        // until another key uses it (sendWithModifiers).
+                        // are independent. Down really presses the modifier key;
+                        // up either releases a held modifier or latches a quick
+                        // tap so one-finger Ctrl+C still works.
                         if (down) {
-                            toggleModifier(button.action.code);
-                        } else if (!HudButton.HOLD_MODE_HOLD.equals(button.holdMode)) {
-                            releaseModifierIfHeld(button.action.code);
+                            modifierLatch.down(action.code, SystemClock.uptimeMillis(), modifierSender);
+                            refreshModifierHighlights();
+                        } else {
+                            modifierLatch.up(action.code, SystemClock.uptimeMillis(), modifierSender);
+                            refreshModifierHighlights();
                         }
-                    } else if (HudAction.TYPE_KEY.equals(button.action.type)) {
-                        if (button.action.code > 0) {
-                            host.sendKey(down ? 0 : 1, button.action.code);
+                    } else if (HudAction.TYPE_KEY.equals(action.type)) {
+                        if (down) {
+                            modifierLatch.markUsed();
+                            if (action.code > 0) host.sendKey(0, action.code);
+                        } else {
+                            if (action.code > 0) host.sendKey(1, action.code);
+                            modifierLatch.releaseLatched(modifierSender);
+                            refreshModifierHighlights();
+                        }
+                    } else if (HudAction.TYPE_COMBO.equals(action.type)) {
+                        if (down) {
+                            modifierLatch.markUsed();
+                            for (int code : action.comboKeys) host.sendKey(0, code);
+                        } else {
+                            for (int i = action.comboKeys.size() - 1; i >= 0; i--) {
+                                host.sendKey(1, action.comboKeys.get(i));
+                            }
+                            modifierLatch.releaseLatched(modifierSender);
+                            refreshModifierHighlights();
+                        }
+                    } else if (HudAction.TYPE_SYSTEM.equals(action.type)
+                            && HudAction.isMouseButtonCommand(action.systemCommand)) {
+                        int code = HudAction.mouseButtonCode(action.systemCommand);
+                        if (down) {
+                            modifierLatch.markUsed();
+                            host.sendMouseButton(code, true);
+                        } else {
+                            host.sendMouseButton(code, false);
+                            modifierLatch.releaseLatched(modifierSender);
+                            refreshModifierHighlights();
                         }
                     } else if (down) {
-                        dispatch(button.action);
+                        dispatch(action);
+                    }
+                }
+
+                @Override
+                public void onButtonRepeat(HudButton button) {
+                    if (button == null || button.action == null) return;
+                    HudAction action = button.action;
+                    if (HudAction.TYPE_KEY.equals(action.type) && action.code > 0) {
+                        // Re-press while staying held: key up then key down.
+                        host.sendKey(1, action.code);
+                        host.sendKey(0, action.code);
+                    } else if (HudAction.TYPE_COMBO.equals(action.type)) {
+                        for (int i = action.comboKeys.size() - 1; i >= 0; i--) {
+                            host.sendKey(1, action.comboKeys.get(i));
+                        }
+                        for (int code : action.comboKeys) host.sendKey(0, code);
+                    }
+                }
+
+                @Override
+                public void onButtonCancel(HudButton button) {
+                    if (button == null || button.action == null) return;
+                    if (HudAction.TYPE_MODIFIER.equals(button.action.type)) {
+                        // A cancelled gesture/detach must never leave a modifier
+                        // latched behind.
+                        modifierLatch.cancel(button.action.code, modifierSender);
+                        refreshModifierHighlights();
+                    } else {
+                        onButtonPress(button, false);
                     }
                 }
 
@@ -324,49 +409,83 @@ public final class AnlandHudLive {
     private void dispatch(HudAction action) {
         if (action == null) return;
         if (HudAction.TYPE_KEY.equals(action.type)) {
-            if (action.code <= 0) return;
-            sendWithModifiers(() -> {
-                host.sendKey(0, action.code);
-                host.sendKey(1, action.code);
-            });
+            if (action.code <= 0) {
+                modifierLatch.releaseLatched(modifierSender);
+                refreshModifierHighlights();
+                return;
+            }
+            modifierLatch.markUsed();
+            host.sendKey(0, action.code);
+            host.sendKey(1, action.code);
+            modifierLatch.releaseLatched(modifierSender);
+            refreshModifierHighlights();
         } else if (HudAction.TYPE_MODIFIER.equals(action.type)) {
-            toggleModifier(action.code);
+            // Modifier reached through a popup/swipe/long-press/Super gesture:
+            // toggle a sticky latch so the next key sees it.
+            modifierLatch.toggle(action.code, modifierSender);
+            refreshModifierHighlights();
         } else if (HudAction.TYPE_COMBO.equals(action.type)) {
+            if (action.comboKeys.isEmpty()) {
+                modifierLatch.releaseLatched(modifierSender);
+                refreshModifierHighlights();
+                return;
+            }
+            modifierLatch.markUsed();
             for (int code : action.comboKeys) host.sendKey(0, code);
             main.postDelayed(() -> {
                 for (int i = action.comboKeys.size() - 1; i >= 0; i--) {
                     host.sendKey(1, action.comboKeys.get(i));
                 }
+                modifierLatch.releaseLatched(modifierSender);
+                refreshModifierHighlights();
             }, 50);
         } else if (HudAction.TYPE_TEXT.equals(action.type)) {
-            sendWithModifiers(() -> host.sendTextInput(
-                    action.text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            modifierLatch.markUsed();
+            host.sendTextInput(action.text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            modifierLatch.releaseLatched(modifierSender);
+            refreshModifierHighlights();
         } else if (HudAction.TYPE_SYSTEM.equals(action.type)) {
+            modifierLatch.markUsed();
             ProjectionAction projection = ProjectionAction.fromCommand(action.systemCommand);
             if (projection != null) {
                 if (projection == ProjectionAction.SETTINGS) host.openSettings();
+                modifierLatch.releaseLatched(modifierSender);
+                refreshModifierHighlights();
                 return;
             }
-            if ("switch_layout_1".equals(action.systemCommand)) switchSlot(0);
-            else if ("switch_layout_2".equals(action.systemCommand)) switchSlot(1);
-            else if ("switch_layout_3".equals(action.systemCommand)) switchSlot(2);
-            else if ("toggle_ime".equals(action.systemCommand)) host.toggleSystemKeyboard();
-            else if ("toggle_vk".equals(action.systemCommand)) host.toggleVirtualKeyboard();
-            else if ("toggle_hud_hidden".equals(action.systemCommand)) toggleHudHidden();
-            else if ("open_settings".equals(action.systemCommand)) host.openSettings();
-            else if ("mouse_left".equals(action.systemCommand)) clickMouse(0x110);
-            else if ("mouse_right".equals(action.systemCommand)) clickMouse(0x111);
-            else if ("mouse_middle".equals(action.systemCommand)) clickMouse(0x112);
+            String command = action.systemCommand;
+            if ("switch_layout_1".equals(command)) switchSlot(0);
+            else if ("switch_layout_2".equals(command)) switchSlot(1);
+            else if ("switch_layout_3".equals(command)) switchSlot(2);
+            else if ("toggle_ime".equals(command)) host.toggleSystemKeyboard();
+            else if ("toggle_vk".equals(command)) host.toggleVirtualKeyboard();
+            else if ("toggle_hud_hidden".equals(command)) toggleHudHidden();
+            else if ("open_settings".equals(command)) host.openSettings();
+            else if ("mouse_left".equals(command)) clickMouse(0x110);
+            else if ("mouse_right".equals(command)) clickMouse(0x111);
+            else if ("mouse_middle".equals(command)) clickMouse(0x112);
+            else if ("mouse_scroll_up".equals(command)) host.sendMouseScroll(0, 1);
+            else if ("mouse_scroll_down".equals(command)) host.sendMouseScroll(0, -1);
+            // Mouse clicks release latched modifiers after the button-up event.
+            if (!HudAction.isMouseButtonCommand(command)) modifierLatch.releaseLatched(modifierSender);
+            refreshModifierHighlights();
         }
     }
 
+    /** One mouse click; a sticky modifier is consumed by it and released after. */
     private void clickMouse(int code) {
+        modifierLatch.markUsed();
         host.sendMouseButton(code, true);
-        main.postDelayed(() -> host.sendMouseButton(code, false), 50);
+        main.postDelayed(() -> {
+            host.sendMouseButton(code, false);
+            modifierLatch.releaseLatched(modifierSender);
+            refreshModifierHighlights();
+        }, 50);
     }
 
     private void switchSlot(int slot) {
-        resetModifiers();
+        modifierLatch.reset(modifierSender);
+        refreshModifierHighlights();
         HudProfileStore.setSlot(context, slot);
         reload();
     }
@@ -377,43 +496,12 @@ public final class AnlandHudLive {
         reload();
     }
 
-    /** A modifier button that reports its release only clears its own side. */
-    private void releaseModifierIfHeld(int evdev) {
-        ModState state = modifiers.get(evdev);
-        if (state != null && state.active && !state.locked) {
-            state.active = false;
-        }
-    }
-
-    private void toggleModifier(int evdev) {
-        ModState state = modifiers.get(evdev);
-        if (state == null) {
-            state = new ModState();
-            state.evdev = evdev;
-            modifiers.put(evdev, state);
-        }
-        state.active = !state.active;
-        if (!state.active) state.locked = false;
-    }
-
-    private void sendWithModifiers(Runnable emit) {
-        List<ModState> held = new ArrayList<>();
-        for (ModState state : modifiers.values()) {
-            if (state.active) held.add(state);
-        }
-        for (ModState state : held) host.sendKey(0, state.evdev);
-        emit.run();
-        for (int i = held.size() - 1; i >= 0; i--) host.sendKey(1, held.get(i).evdev);
-        for (ModState state : held) {
-            if (!state.locked) state.active = false;
-        }
-    }
-
-    private void resetModifiers() {
-        for (ModState state : modifiers.values()) {
-            if (state.active) host.sendKey(1, state.evdev);
-            state.active = false;
-            state.locked = false;
+    private void refreshModifierHighlights() {
+        for (Map.Entry<Integer, List<HudFreeformButtonView>> entry : modifierViews.entrySet()) {
+            boolean active = modifierLatch.isActive(entry.getKey());
+            for (HudFreeformButtonView view : entry.getValue()) {
+                view.setActiveHighlight(active);
+            }
         }
     }
 }
