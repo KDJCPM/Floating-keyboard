@@ -13,7 +13,6 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.Window;
 import android.view.WindowManager;
-import android.util.Log;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -231,9 +230,9 @@ public final class HudSettingsDialog {
         panel.addView(footer, footerParams);
 
         // Full-screen scrollable shell: the panel is centred when it fits and
-        // scrolls when it does not. The shell itself is clickable so a tap on
-        // the dimmed area outside the panel dismisses the menu, while a drag
-        // is handled by the ScrollView and never reaches the click listener.
+        // scrolls when it does not. Touches outside the panel land on this
+        // shell: a clean tap dismisses the menu, while a drag/swipe is ignored
+        // (and can scroll the ScrollView) so scrolling never closes it.
         FrameLayout content = new FrameLayout(context);
         content.setClickable(true);
         final float[] down = new float[2];
@@ -296,8 +295,8 @@ public final class HudSettingsDialog {
                     | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
             window.setDimAmount(0.56f);
             window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-            // Let the scroll view (and its dimmed outside-tap area) cover the
-            // whole screen, including the status/navigation bar areas.
+            // Draw the scroll view from the top of the display (under the
+            // status bar) instead of letting the decor inset it.
             window.getDecorView().setFitsSystemWindows(false);
             if (Build.VERSION.SDK_INT >= 30) {
                 window.setDecorFitsSystemWindows(false);
@@ -449,17 +448,14 @@ public final class HudSettingsDialog {
         dialog.show();
         Window window = dialog.getWindow();
         if (window != null) {
-            // Explicit screen-sized bounds (rather than MATCH_PARENT) are needed
-            // for an overlay window to cover the navigation-bar area too.
+            // Use explicit display-sized bounds so the shell fills the
+            // overlay's available display area (the system still reserves the
+            // navigation bar).
             window.setLayout(Ui.screenWidth(context), Ui.screenHeight(context));
             // Dialog.show() may re-apply decor insets; make sure the full-screen
             // shell still reaches the screen edges.
             window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                     | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
-            Log.d("HudSettingsDialog", "flags=0x"
-                    + Integer.toHexString(window.getAttributes().flags)
-                    + " size=" + window.getAttributes().width + "x"
-                    + window.getAttributes().height);
         }
     }
 
