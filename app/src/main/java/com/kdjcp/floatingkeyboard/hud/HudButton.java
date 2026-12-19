@@ -303,8 +303,8 @@ public final class HudButton {
         b.sendOnRelease = obj.optBoolean("send_on_release",
                 ((b.popupAction != null || b.longPressAction != null) && !b.action.repeat));
         b.holdMode = obj.optString("hold_mode", HOLD_MODE_AUTO);
-        // "modifier_latch" and other legacy values now use the default hold
-        // behaviour; only the explicit tap opt-out is kept.
+        // Legacy hold-mode values now use the default hold behaviour; only the
+        // explicit tap opt-out is kept.
         if (!HOLD_MODE_HOLD.equals(b.holdMode) && !HOLD_MODE_TAP.equals(b.holdMode)) {
             b.holdMode = HOLD_MODE_AUTO;
         }

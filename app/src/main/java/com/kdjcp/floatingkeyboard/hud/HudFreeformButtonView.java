@@ -162,7 +162,8 @@ public final class HudFreeformButtonView extends View {
 
     private boolean isRepeatable() {
         return mModel != null && !mModel.sendOnRelease && mModel.action != null
-                && HudAction.TYPE_KEY.equals(mModel.action.type)
+                && (HudAction.TYPE_KEY.equals(mModel.action.type)
+                    || HudAction.TYPE_MODIFIER.equals(mModel.action.type))
                 && mModel.action.code > 0 && mModel.action.repeat
                 && mPress.holdsDown();
     }
@@ -298,7 +299,7 @@ public final class HudFreeformButtonView extends View {
 
     /**
      * Releases the key if this gesture holds it. {@code canceled} marks a
-     * gesture/detach release, so a modifier does not turn into a sticky latch.
+     * gesture/detach release so listeners can distinguish it from a normal tap.
      */
     private void releaseHeldKey(boolean canceled) {
         if (!mPress.isHeld()) return;
@@ -360,7 +361,7 @@ public final class HudFreeformButtonView extends View {
                     stopRepeat();
                     dropLongPress();
                     // The upward swipe replaces the key: release it first so a
-                    // modifier does not latch and a held key does not stick.
+                    // held key does not stick.
                     releaseHeldKey(true);
                     mPress.cancel();
                     if (isHapticEnabled()) performHapticFeedback(HapticFeedbackConstants.CONFIRM);

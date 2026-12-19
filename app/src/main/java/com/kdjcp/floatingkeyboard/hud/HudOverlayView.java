@@ -28,11 +28,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.widget.Toast;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.LinkedHashSet;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * Root Overlay View managing Execution Mode and Fullscreen HUD Editor Mode (PUBG/FreeFire style).
@@ -168,15 +164,6 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
     private float mInitialBtnLeft;
     private float mInitialBtnTop;
 
-    // Modifier latch: tap toggles, long press locks. SystemIME reads it through
-    // IModifierProvider so soft-keyboard combos carry the same modifiers.
-    private static final class ModState {
-        boolean active;
-        boolean locked;
-        int evdev;
-    }
-    private final Map<Integer, ModState> mModifiers = new LinkedHashMap<>();
-
     /**
      * Action dispatch shared by plain key widgets and by the keys inside a
      * group container, so a child key behaves exactly like a free key.
@@ -187,12 +174,10 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         public void onButtonPress(HudButton btn, boolean isDown) {
             if (btn == null || (mIsEditMode && isDown)) return;
             if (HudAction.TYPE_MODIFIER.equals(btn.action.type)) {
-                // Tap toggles the latch; a button drawn with "hold" releases its
-                // own side on touch up, the default tap latch stays until tapped.
-                if (isDown) toggleModifier(btn.action.code);
-                else if (!HudButton.HOLD_MODE_HOLD.equals(btn.holdMode)) {
-                    ModState state = mModifiers.get(btn.action.code);
-                    if (state != null) setModifierActive(state, false);
+                // Modifiers behave exactly like normal keys: press on touch
+                // down, release on touch up. No sticky latch.
+                if (mHost != null && btn.action.code > 0) {
+                    mHost.sendKey(isDown ? 0 : 1, btn.action.code);
                 }
             } else if (HudAction.TYPE_KEY.equals(btn.action.type)) {
                 if (mProjecting && mLayer == LAYER_PROJECTION) {
@@ -1530,84 +1515,25 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         return super.onTouchEvent(event);
     }
 
-    // ---- IModifierProvider: modifier latch ----
+    // ---- IModifierProvider ----
+    // Modifiers are physical keys now (no latch), so the overlay never has a
+    // sticky modifier for a soft keyboard to consume.
 
     @Override
     public boolean hasActiveModifier() {
-        for (ModState m : mModifiers.values())
-            if (m.active) return true;
         return false;
     }
 
     @Override
     public void sendKeyComboFromExternal(int evdevScancode) {
-        sendWithModifiers(() -> {
-            if (mHost != null) {
-                mHost.sendKey(0, evdevScancode);
-                mHost.sendKey(1, evdevScancode);
-            }
-        });
+        if (mHost == null) return;
+        mHost.sendKey(0, evdevScancode);
+        mHost.sendKey(1, evdevScancode);
     }
 
     @Override
     public void reset() {
-        for (ModState m : mModifiers.values()) {
-            if (m.active && mHost != null) mHost.sendKey(1, m.evdev);
-            m.active = false;
-            m.locked = false;
-        }
         if (mProjecting && mLayer == LAYER_PROJECTION) refreshProjectionHighlights();
-    }
-
-    /**
-     * Ctrl / Alt / Shift / Super are separate keys on the left and the right.
-     * The latch therefore works per side, so "Ctrl (L)" and "Ctrl (R)" can be
-     * held independently and the next key reports the exact side that was
-     * pressed.
-     */
-    private void toggleModifier(int evdev) {
-        ModState state = mModifiers.get(evdev);
-        if (state == null) {
-            state = new ModState();
-            state.evdev = evdev;
-            mModifiers.put(evdev, state);
-        }
-        setModifierActive(state, !state.active);
-        if (!state.active) state.locked = false;
-    }
-
-    private void setModifierActive(ModState state, boolean active) {
-        state.active = active;
-        if (!active) state.locked = false;
-        if (mProjecting && mLayer == LAYER_PROJECTION) refreshProjectionHighlights();
-    }
-
-    /**
-     * Hold every latched modifier, run the action, then release. Each side is
-     * pressed with its own evdev code, so a combo bound to Ctrl (R) really
-     * sends KEY_RIGHTCTRL instead of the left one.
-     */
-    private void sendWithModifiers(Runnable emit) {
-        List<ModState> held = new ArrayList<>();
-        Set<Integer> pressed = new LinkedHashSet<>();
-        for (ModState m : mModifiers.values()) {
-            if (m.active) held.add(m);
-            if (m.active) pressed.add(m.evdev);
-        }
-
-        for (int code : pressed) {
-            if (mHost != null) mHost.sendKey(0, code);
-        }
-        emit.run();
-        List<Integer> ordered = new ArrayList<>(pressed);
-        for (int i = ordered.size() - 1; i >= 0; i--) {
-            if (mHost != null) mHost.sendKey(1, ordered.get(i));
-        }
-
-        // Auto-release modifiers that aren't locked
-        for (ModState m : held) {
-            if (!m.locked) setModifierActive(m, false);
-        }
     }
 
     public void rebuildActiveLayout() {
@@ -1745,10 +1671,8 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
 
     private void refreshProjectionHighlight(View view, HudButton model) {
         if (view instanceof HudFreeformButtonView) {
-            ModState modifier = mProjecting && mLayer == LAYER_PROJECTION
-                    && HudAction.TYPE_MODIFIER.equals(model.action.type) ? mModifiers.get(model.action.code) : null;
             ((HudFreeformButtonView) view).setActiveHighlight(mProjectionDimLocked
-                    ? model.hasDimLockAction() : modifier != null && modifier.active);
+                    && model.hasDimLockAction());
         } else if (view instanceof HudGroupView) {
             HudGroupView group = (HudGroupView) view;
             for (int i = 0; i < group.getChildCount(); i++)
@@ -2334,16 +2258,10 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         // tapping ESC/Tab/Super in edit mode would still send real keys to
         // the desktop, surprising the user mid-design.
         if (mIsEditMode) return;
-        if (HudAction.TYPE_KEY.equals(action.type)) {
+        if (HudAction.TYPE_KEY.equals(action.type) || HudAction.TYPE_MODIFIER.equals(action.type)) {
             if (action.code <= 0) return;
-            sendWithModifiers(() -> {
-                if (mHost != null) {
-                    mHost.sendKey(0, action.code);
-                    mHost.sendKey(1, action.code);
-                }
-            });
-        } else if (HudAction.TYPE_MODIFIER.equals(action.type)) {
-            toggleModifier(action.code);
+            mHost.sendKey(0, action.code);
+            mHost.sendKey(1, action.code);
         } else if (HudAction.TYPE_COMBO.equals(action.type)) {
             // Every slot keeps its own side, so a combo built from CTRL (R)
             // sends KEY_RIGHTCTRL. Modifier slots are released first so the
@@ -2356,11 +2274,7 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
                 }
             }, 50);
         } else if (HudAction.TYPE_TEXT.equals(action.type)) {
-            sendWithModifiers(() -> {
-                if (mHost != null) {
-                    mHost.sendTextInput(action.text.getBytes());
-                }
-            });
+            mHost.sendTextInput(action.text.getBytes());
         } else if (HudAction.TYPE_SYSTEM.equals(action.type)) {
             ProjectionAction projection = ProjectionAction.fromCommand(action.systemCommand);
             if (projection != null) {
