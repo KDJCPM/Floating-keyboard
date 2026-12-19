@@ -49,13 +49,14 @@ dump /tmp/ball-menu.xml
 grep -q '关闭视图' /tmp/ball-menu.xml
 grep -q '退出' /tmp/ball-menu.xml
 grep -q '编辑浮动控件布局' /tmp/ball-menu.xml
+grep -q '保存为 JSON 布局文件' /tmp/ball-menu.xml
 
 # Orb menu: tapping outside the panel closes it, while swiping outside must
 # leave it open (the swipe is handled by the full-screen ScrollView).
 adb shell input tap "$OUT_X" $((H * 50 / 100))
 sleep 1
 dump /tmp/ball-outside-tap.xml
-if grep -q '编辑浮动控件布局' /tmp/ball-outside-tap.xml; then
+if grep -q '保存为 JSON 布局文件' /tmp/ball-outside-tap.xml; then
   echo 'ORB MENU DID NOT CLOSE ON OUTSIDE TAP'
   exit 1
 fi
@@ -64,7 +65,7 @@ sleep 2
 adb shell input swipe $((W * 20 / 100)) $((H * 90 / 100)) $((W * 80 / 100)) $((H * 90 / 100)) 300
 sleep 1
 dump /tmp/ball-outside-swipe.xml
-if ! grep -q '编辑浮动控件布局' /tmp/ball-outside-swipe.xml; then
+if ! grep -q '保存为 JSON 布局文件' /tmp/ball-outside-swipe.xml; then
   echo 'ORB MENU CLOSED ON OUTSIDE SWIPE'
   exit 1
 fi
@@ -116,7 +117,7 @@ grep -q '编辑浮动控件布局' /tmp/after-exit-menu.xml
 # Tapping 打开/关闭视图 must close the orb menu immediately.
 tap_text /tmp/after-exit-menu.xml '关闭视图'
 dump /tmp/after-toggle-off.xml
-if grep -q '编辑浮动控件布局' /tmp/after-toggle-off.xml; then
+if grep -q '保存为 JSON 布局文件' /tmp/after-toggle-off.xml; then
   echo 'TOGGLE VIEW DID NOT CLOSE ORB MENU'
   exit 1
 fi
@@ -125,9 +126,10 @@ adb shell input tap $((W * 90 / 100)) $((H * 145 / 1000))
 sleep 2
 dump /tmp/after-toggle-off-menu.xml
 grep -q '打开视图' /tmp/after-toggle-off-menu.xml
+grep -q '保存为 JSON 布局文件' /tmp/after-toggle-off-menu.xml
 tap_text /tmp/after-toggle-off-menu.xml '打开视图'
 dump /tmp/after-toggle-on.xml
-if grep -q '编辑浮动控件布局' /tmp/after-toggle-on.xml; then
+if grep -q '保存为 JSON 布局文件' /tmp/after-toggle-on.xml; then
   echo 'TOGGLE BACK DID NOT CLOSE ORB MENU'
   exit 1
 fi
@@ -136,6 +138,7 @@ adb shell input tap $((W * 90 / 100)) $((H * 145 / 1000))
 sleep 2
 dump /tmp/after-toggle-restored.xml
 grep -q '编辑浮动控件布局' /tmp/after-toggle-restored.xml
+grep -q '保存为 JSON 布局文件' /tmp/after-toggle-restored.xml
 if ! adb shell dumpsys window windows | grep -q 'FloatingHud:'; then
   echo "LIVE HUD NOT RESTORED AFTER TOGGLE"
   exit 1
