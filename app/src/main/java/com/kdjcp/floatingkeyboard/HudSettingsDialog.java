@@ -12,8 +12,10 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -49,7 +51,7 @@ public final class HudSettingsDialog {
     public HudSettingsDialog(Context context, Listener listener) {
         this.context = context;
         this.listener = listener;
-        this.dialog = new Dialog(context, R.style.FloatingDialog);
+        this.dialog = new Dialog(context, R.style.FloatingDialogFullscreen);
         build();
     }
 
@@ -112,6 +114,8 @@ public final class HudSettingsDialog {
         panel.addView(row(R.drawable.ic_eye,
                 listener.isViewHidden() ? "打开视图" : "关闭视图",
                 listener.isViewHidden() ? "重新显示浮动键盘控件" : "隐藏控件，仅保留悬浮球", () -> {
+                    // Close the orb menu immediately, then apply the toggle.
+                    dialog.dismiss();
                     listener.onToggleView();
                 }));
         panel.addView(row(R.drawable.ic_export, context.getString(R.string.menu_export),
@@ -217,13 +221,39 @@ public final class HudSettingsDialog {
         footerParams.topMargin = dp(10);
         panel.addView(footer, footerParams);
 
-        dialog.setContentView(panel);
+        // Full-screen scrollable shell: the panel is centred when it fits and
+        // scrolls when it does not. The shell itself is clickable so a tap on
+        // the dimmed area outside the panel dismisses the menu, while a drag
+        // is handled by the ScrollView and never reaches the click listener.
+        FrameLayout content = new FrameLayout(context);
+        content.setClickable(true);
+        content.setOnClickListener(v -> dialog.dismiss());
+
+        int panelWidth = Math.min(dp(340), Math.max(1, Ui.screenWidth(context) - dp(32)));
+        FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
+                panelWidth, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        panelParams.topMargin = dp(24);
+        panelParams.bottomMargin = dp(24);
+        panel.setClickable(true);
+        content.addView(panel, panelParams);
+
+        ScrollView scroll = new ScrollView(context);
+        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        scroll.addView(content, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+
+        dialog.setContentView(scroll);
         Window window = dialog.getWindow();
         if (window != null) {
             window.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             window.setGravity(Gravity.CENTER);
-            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND
+                    | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                    | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
             window.setDimAmount(0.56f);
             window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         }
@@ -367,8 +397,8 @@ public final class HudSettingsDialog {
         dialog.show();
         Window window = dialog.getWindow();
         if (window != null) {
-            window.setLayout(Math.min(dp(340), Ui.screenWidth(context) - dp(32)),
-                    WindowManager.LayoutParams.WRAP_CONTENT);
+            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT);
         }
     }
 

@@ -33,4 +33,15 @@
         <item name="android:windowMinWidthMinor">0%</item>
         <item name="android:colorAccent">@color/accent</item>
     </style>
+
+    <!-- Settings orb menu: a full-screen shell hosting a scrollable panel. -->
+    <style name="FloatingDialogFullscreen" parent="@android:style/Theme.Material.Dialog.NoActionBar">
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowMinWidthMajor">100%</item>
+        <item name="android:windowMinWidthMinor">100%</item>
+        <item name="android:colorAccent">@color/accent</item>
+    </style>
 </resources>
