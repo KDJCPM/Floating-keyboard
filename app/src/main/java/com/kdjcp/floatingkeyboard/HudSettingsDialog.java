@@ -5,11 +5,13 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.os.Build;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.util.Log;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -250,12 +252,25 @@ public final class HudSettingsDialog {
         if (window != null) {
             window.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            window.setGravity(Gravity.CENTER);
+            window.setGravity(Gravity.TOP | Gravity.START);
             window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND
                     | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                     | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
             window.setDimAmount(0.56f);
             window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            // Let the scroll view (and its dimmed outside-tap area) cover the
+            // whole screen, including the status/navigation bar areas.
+            window.getDecorView().setFitsSystemWindows(false);
+            if (Build.VERSION.SDK_INT >= 30) {
+                window.setDecorFitsSystemWindows(false);
+            } else {
+                window.getDecorView().setSystemUiVisibility(
+                        View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+            }
+            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT);
         }
     }
 
@@ -399,6 +414,14 @@ public final class HudSettingsDialog {
         if (window != null) {
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
                     WindowManager.LayoutParams.MATCH_PARENT);
+            // Dialog.show() may re-apply decor insets; make sure the full-screen
+            // shell still reaches the screen edges.
+            window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                    | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+            Log.d("HudSettingsDialog", "flags=0x"
+                    + Integer.toHexString(window.getAttributes().flags)
+                    + " size=" + window.getAttributes().width + "x"
+                    + window.getAttributes().height);
         }
     }
 

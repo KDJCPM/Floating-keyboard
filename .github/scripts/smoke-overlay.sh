@@ -62,7 +62,7 @@ if grep -q '保存为 JSON 布局文件' /tmp/ball-outside-tap.xml; then
 fi
 adb shell input tap $((W * 90 / 100)) $((H * 145 / 1000))
 sleep 2
-adb shell input swipe $((W * 20 / 100)) $((H * 90 / 100)) $((W * 80 / 100)) $((H * 90 / 100)) 300
+adb shell input swipe $((W * 20 / 100)) $((H * 86 / 100)) $((W * 80 / 100)) $((H * 86 / 100)) 300
 sleep 1
 dump /tmp/ball-outside-swipe.xml
 if ! grep -q '保存为 JSON 布局文件' /tmp/ball-outside-swipe.xml; then
