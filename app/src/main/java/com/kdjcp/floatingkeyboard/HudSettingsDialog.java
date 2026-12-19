@@ -59,6 +59,11 @@ public final class HudSettingsDialog {
 
     private void build() {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setCancelable(true);
+        // Outside taps are handled by the full-screen ScrollView shell, so the
+        // dialog itself must not dismiss on touches outside its window (e.g. a
+        // swipe starting in a system-bar inset).
+        dialog.setCanceledOnTouchOutside(false);
         dialog.setOnDismissListener(ignored -> {
             if (onDismiss != null) {
                 onDismiss.run();
@@ -269,8 +274,7 @@ public final class HudSettingsDialog {
                                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
             }
-            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.MATCH_PARENT);
+            window.setLayout(Ui.screenWidth(context), Ui.screenHeight(context));
         }
     }
 
@@ -412,8 +416,9 @@ public final class HudSettingsDialog {
         dialog.show();
         Window window = dialog.getWindow();
         if (window != null) {
-            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.MATCH_PARENT);
+            // Explicit screen-sized bounds (rather than MATCH_PARENT) are needed
+            // for an overlay window to cover the navigation-bar area too.
+            window.setLayout(Ui.screenWidth(context), Ui.screenHeight(context));
             // Dialog.show() may re-apply decor insets; make sure the full-screen
             // shell still reaches the screen edges.
             window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
