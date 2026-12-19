@@ -49,8 +49,7 @@ public final class AnlandHudLive {
     /** Modifier button views by evdev code, so the latched state can be shown. */
     private final Map<Integer, List<HudFreeformButtonView>> modifierViews = new LinkedHashMap<>();
     private final ModifierLatch modifierLatch = new ModifierLatch();
-    /** Bound lazily: the host is created in the constructor, after field init. */
-    private final ModifierLatch.Sender modifierSender = (action, evdev) -> host.sendKey(action, evdev);
+    private final ModifierLatch.Sender modifierSender;
     private boolean attached;
     private boolean hidden;
 
@@ -68,6 +67,8 @@ public final class AnlandHudLive {
                 if (listener != null) listener.onOpenSettings();
             }
         });
+        // The sender needs the host, which is created above.
+        this.modifierSender = (action, evdev) -> host.sendKey(action, evdev);
     }
 
     public void show() {
