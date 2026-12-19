@@ -8,7 +8,9 @@ import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.Window;
 import android.view.WindowManager;
 import android.util.Log;
@@ -234,7 +236,38 @@ public final class HudSettingsDialog {
         // is handled by the ScrollView and never reaches the click listener.
         FrameLayout content = new FrameLayout(context);
         content.setClickable(true);
-        content.setOnClickListener(v -> dialog.dismiss());
+        final float[] down = new float[2];
+        final boolean[] moved = {false};
+        final int touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+        content.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    down[0] = event.getRawX();
+                    down[1] = event.getRawY();
+                    moved[0] = false;
+                    return false;
+                case MotionEvent.ACTION_MOVE:
+                    if (Math.hypot(event.getRawX() - down[0],
+                            event.getRawY() - down[1]) > touchSlop) {
+                        moved[0] = true;
+                    }
+                    return false;
+                case MotionEvent.ACTION_UP:
+                    // Only a clean tap on the dimmed area closes the menu; a
+                    // drag/swipe (even a horizontal one that the vertical
+                    // ScrollView does not consume) must leave it open.
+                    if (!moved[0] && Math.hypot(event.getRawX() - down[0],
+                            event.getRawY() - down[1]) <= touchSlop) {
+                        dialog.dismiss();
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    moved[0] = false;
+                    return false;
+                default:
+                    return false;
+            }
+        });
 
         int panelWidth = Math.min(dp(340), Math.max(1, Ui.screenWidth(context) - dp(32)));
         FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(

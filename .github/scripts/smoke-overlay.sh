@@ -43,6 +43,7 @@ MAX_W=$((W - 32 * DENS / 160))
 if [ "$PANEL_W" -gt "$MAX_W" ]; then PANEL_W=$MAX_W; fi
 OUT_X=$(( (W - PANEL_W) / 2 - 10 ))
 if [ "$OUT_X" -lt 5 ]; then OUT_X=5; fi
+echo "screen=${W}x${H} density=${DENS} outsideX=${OUT_X}"
 adb shell input tap $((W * 90 / 100)) $((H * 145 / 1000))
 sleep 2
 dump /tmp/ball-menu.xml
@@ -50,6 +51,7 @@ grep -q '关闭视图' /tmp/ball-menu.xml
 grep -q '退出' /tmp/ball-menu.xml
 grep -q '编辑浮动控件布局' /tmp/ball-menu.xml
 grep -q '保存为 JSON 布局文件' /tmp/ball-menu.xml
+adb exec-out screencap -p > smoke-artifacts/ball-menu.png
 
 # Orb menu: tapping outside the panel closes it, while swiping outside must
 # leave it open (the swipe is handled by the full-screen ScrollView).
