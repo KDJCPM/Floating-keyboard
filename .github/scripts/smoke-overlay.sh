@@ -34,12 +34,41 @@ grep -q '悬浮球大小' /tmp/main.xml
 SIZE=$(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' | head -n1)
 W=$(echo "$SIZE" | awk '{print $1}')
 H=$(echo "$SIZE" | awk '{print $2}')
+# The orb panel is min(340dp, screenWidth - 32dp), centred. Pick a point just
+# outside its left edge so the outside-tap check works on any density.
+DENS=$(adb shell wm density | sed -n 's/.*: \([0-9]*\).*/\1/p' | head -n1)
+DENS=${DENS:-440}
+PANEL_W=$((340 * DENS / 160))
+MAX_W=$((W - 32 * DENS / 160))
+if [ "$PANEL_W" -gt "$MAX_W" ]; then PANEL_W=$MAX_W; fi
+OUT_X=$(( (W - PANEL_W) / 2 - 10 ))
+if [ "$OUT_X" -lt 5 ]; then OUT_X=5; fi
 adb shell input tap $((W * 90 / 100)) $((H * 145 / 1000))
 sleep 2
 dump /tmp/ball-menu.xml
 grep -q '关闭视图' /tmp/ball-menu.xml
 grep -q '退出' /tmp/ball-menu.xml
-tap_text /tmp/ball-menu.xml '编辑浮动控件布局'
+grep -q '编辑浮动控件布局' /tmp/ball-menu.xml
+
+# Orb menu: tapping outside the panel closes it, while swiping outside must
+# leave it open (the swipe is handled by the full-screen ScrollView).
+adb shell input tap "$OUT_X" $((H * 50 / 100))
+sleep 1
+dump /tmp/ball-outside-tap.xml
+if grep -q '编辑浮动控件布局' /tmp/ball-outside-tap.xml; then
+  echo 'ORB MENU DID NOT CLOSE ON OUTSIDE TAP'
+  exit 1
+fi
+adb shell input tap $((W * 90 / 100)) $((H * 145 / 1000))
+sleep 2
+adb shell input swipe $((W * 20 / 100)) $((H * 90 / 100)) $((W * 80 / 100)) $((H * 90 / 100)) 300
+sleep 1
+dump /tmp/ball-outside-swipe.xml
+if ! grep -q '编辑浮动控件布局' /tmp/ball-outside-swipe.xml; then
+  echo 'ORB MENU CLOSED ON OUTSIDE SWIPE'
+  exit 1
+fi
+tap_text /tmp/ball-outside-swipe.xml '编辑浮动控件布局'
 sleep 3
 dump /tmp/anland-editor.xml
 
@@ -83,6 +112,36 @@ adb shell input tap $((W * 90 / 100)) $((H * 145 / 1000))
 sleep 2
 dump /tmp/after-exit-menu.xml
 grep -q '编辑浮动控件布局' /tmp/after-exit-menu.xml
+
+# Tapping 打开/关闭视图 must close the orb menu immediately.
+tap_text /tmp/after-exit-menu.xml '关闭视图'
+dump /tmp/after-toggle-off.xml
+if grep -q '编辑浮动控件布局' /tmp/after-toggle-off.xml; then
+  echo 'TOGGLE VIEW DID NOT CLOSE ORB MENU'
+  exit 1
+fi
+# With controls hidden, the orb remains and its menu offers 打开视图.
+adb shell input tap $((W * 90 / 100)) $((H * 145 / 1000))
+sleep 2
+dump /tmp/after-toggle-off-menu.xml
+grep -q '打开视图' /tmp/after-toggle-off-menu.xml
+tap_text /tmp/after-toggle-off-menu.xml '打开视图'
+dump /tmp/after-toggle-on.xml
+if grep -q '编辑浮动控件布局' /tmp/after-toggle-on.xml; then
+  echo 'TOGGLE BACK DID NOT CLOSE ORB MENU'
+  exit 1
+fi
+# Reopen once more to confirm the HUD controls are back, then close the menu.
+adb shell input tap $((W * 90 / 100)) $((H * 145 / 1000))
+sleep 2
+dump /tmp/after-toggle-restored.xml
+grep -q '编辑浮动控件布局' /tmp/after-toggle-restored.xml
+if ! adb shell dumpsys window windows | grep -q 'FloatingHud:'; then
+  echo "LIVE HUD NOT RESTORED AFTER TOGGLE"
+  exit 1
+fi
+adb shell input tap "$OUT_X" $((H * 50 / 100))
+sleep 1
 
 if ! adb shell pidof "$PKG" >/dev/null; then
   echo "APP PROCESS DIED"
