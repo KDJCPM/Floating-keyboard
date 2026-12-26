@@ -9,7 +9,9 @@ import android.graphics.drawable.ColorDrawable;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
@@ -248,6 +250,39 @@ public final class HudSettingsDialog {
 
         FrameLayout frame = new FrameLayout(context);
         frame.setMinimumHeight(Ui.screenHeight(context));
+        frame.setClickable(true);
+        final float[] down = new float[2];
+        final boolean[] moved = {false};
+        final int touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+        frame.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    down[0] = event.getRawX();
+                    down[1] = event.getRawY();
+                    moved[0] = false;
+                    return false;
+                case MotionEvent.ACTION_MOVE:
+                    if (Math.hypot(event.getRawX() - down[0],
+                            event.getRawY() - down[1]) > touchSlop) {
+                        moved[0] = true;
+                    }
+                    return false;
+                case MotionEvent.ACTION_UP:
+                    // Only a clean tap on the dimmed area closes the menu; a
+                    // drag/swipe (even a horizontal one the vertical ScrollView
+                    // does not consume) leaves it open.
+                    if (!moved[0] && Math.hypot(event.getRawX() - down[0],
+                            event.getRawY() - down[1]) <= touchSlop) {
+                        dismiss();
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    moved[0] = false;
+                    return false;
+                default:
+                    return false;
+            }
+        });
         frame.addView(panel, panelParams);
 
         ScrollView scroll = new ScrollView(context);
