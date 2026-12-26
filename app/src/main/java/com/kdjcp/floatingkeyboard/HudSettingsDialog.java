@@ -4,13 +4,11 @@ import android.app.Dialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.PixelFormat;
 import android.graphics.drawable.ColorDrawable;
-import android.os.Build;
 import android.text.InputType;
 import android.view.Gravity;
-import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewConfiguration;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
@@ -48,28 +46,26 @@ public final class HudSettingsDialog {
 
     private final Context context;
     private final Listener listener;
-    private final Dialog dialog;
+    private final WindowManager windowManager;
+    private final FrameLayout root;
+    private final WindowManager.LayoutParams lp = new WindowManager.LayoutParams();
     private Runnable onDismiss;
+    private boolean shown;
 
     public HudSettingsDialog(Context context, Listener listener) {
         this.context = context;
         this.listener = listener;
-        this.dialog = new Dialog(context, R.style.FloatingDialogFullscreen);
+        this.windowManager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
+        this.root = new FrameLayout(context);
         build();
     }
 
     private void build() {
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        dialog.setCancelable(true);
-        // Outside taps are handled by the full-screen ScrollView shell, so the
-        // dialog itself must not dismiss on touches outside its window (e.g. a
-        // swipe starting in a system-bar inset).
-        dialog.setCanceledOnTouchOutside(false);
-        dialog.setOnDismissListener(ignored -> {
-            if (onDismiss != null) {
-                onDismiss.run();
-            }
-        });
+        // Same full-screen overlay + ScrollView structure as the Anland
+        // OverlayPanel: a dimmed clickable shell, a scrollable frame that is at
+        // least one screen tall, and a clickable card centred inside it.
+        root.setBackgroundColor(0x8F000000);
+        root.setOnClickListener(v -> dismiss());
         LinearLayout panel = new LinearLayout(context);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(18), dp(18), dp(18), dp(16));
@@ -102,7 +98,7 @@ public final class HudSettingsDialog {
         TextView close = Ui.text(context, "×", 22, Ui.TEXT_MUTED, false);
         close.setGravity(Gravity.CENTER);
         close.setBackground(Ui.ripple(context, 14, 0x00000000, 0x33FFFFFF, 0, 0));
-        close.setOnClickListener(v -> dialog.dismiss());
+        close.setOnClickListener(v -> dismiss());
         header.addView(close, new LinearLayout.LayoutParams(dp(36), dp(36)));
         panel.addView(header);
 
@@ -116,29 +112,29 @@ public final class HudSettingsDialog {
 
         panel.addView(row(R.drawable.ic_edit, context.getString(R.string.menu_edit),
                 "拖动、增删和配置悬浮控件", () -> {
-                    dialog.dismiss();
+                    dismiss();
                     listener.onEditLayout();
                 }));
         panel.addView(row(R.drawable.ic_eye,
                 listener.isViewHidden() ? "打开视图" : "关闭视图",
                 listener.isViewHidden() ? "重新显示浮动键盘控件" : "隐藏控件，仅保留悬浮球", () -> {
                     // Close the orb menu immediately, then apply the toggle.
-                    dialog.dismiss();
+                    dismiss();
                     listener.onToggleView();
                 }));
         panel.addView(row(R.drawable.ic_export, context.getString(R.string.menu_export),
                 "保存为 JSON 布局文件", () -> {
-                    dialog.dismiss();
+                    dismiss();
                     listener.onExportLayout();
                 }));
         panel.addView(row(R.drawable.ic_import, context.getString(R.string.menu_import),
                 "从 JSON 文件恢复，支持 Anland HUD", () -> {
-                    dialog.dismiss();
+                    dismiss();
                     listener.onImportLayout();
                 }));
         panel.addView(row(R.drawable.ic_terminal, context.getString(R.string.menu_su),
                 HudRepository.getSuCommand(context), () -> {
-                    dialog.dismiss();
+                    dismiss();
                     showSuDialog();
                 }));
 
@@ -202,7 +198,7 @@ public final class HudSettingsDialog {
         exit.setPadding(0, dp(12), 0, dp(12));
         exit.setBackground(Ui.ripple(context, 12, 0x22F38BA8, 0x33F38BA8, 1, 0x66F38BA8));
         exit.setOnClickListener(v -> {
-            dialog.dismiss();
+            dismiss();
             listener.onExit();
         });
         LinearLayout.LayoutParams exitParams = new LinearLayout.LayoutParams(
@@ -215,7 +211,7 @@ public final class HudSettingsDialog {
         cancel.setGravity(Gravity.CENTER);
         cancel.setPadding(0, dp(12), 0, dp(12));
         cancel.setBackground(Ui.ripple(context, 12, 0x0FFFFFFF, 0x22FFFFFF, 1, 0x1FFFFFFF));
-        cancel.setOnClickListener(v -> dialog.dismiss());
+        cancel.setOnClickListener(v -> dismiss());
         LinearLayout.LayoutParams cancelParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(46));
         cancelParams.topMargin = dp(10);
@@ -229,85 +225,41 @@ public final class HudSettingsDialog {
         footerParams.topMargin = dp(10);
         panel.addView(footer, footerParams);
 
-        // Full-screen scrollable shell: the panel is centred when it fits and
-        // scrolls when it does not. Touches outside the panel land on this
-        // shell: a clean tap dismisses the menu, while a drag/swipe is ignored
-        // (and can scroll the ScrollView) so scrolling never closes it.
-        FrameLayout content = new FrameLayout(context);
-        content.setClickable(true);
-        final float[] down = new float[2];
-        final boolean[] moved = {false};
-        final int touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
-        content.setOnTouchListener((v, event) -> {
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    down[0] = event.getRawX();
-                    down[1] = event.getRawY();
-                    moved[0] = false;
-                    return false;
-                case MotionEvent.ACTION_MOVE:
-                    if (Math.hypot(event.getRawX() - down[0],
-                            event.getRawY() - down[1]) > touchSlop) {
-                        moved[0] = true;
-                    }
-                    return false;
-                case MotionEvent.ACTION_UP:
-                    // Only a clean tap on the dimmed area closes the menu; a
-                    // drag/swipe (even a horizontal one that the vertical
-                    // ScrollView does not consume) must leave it open.
-                    if (!moved[0] && Math.hypot(event.getRawX() - down[0],
-                            event.getRawY() - down[1]) <= touchSlop) {
-                        dialog.dismiss();
-                    }
-                    return true;
-                case MotionEvent.ACTION_CANCEL:
-                    moved[0] = false;
-                    return false;
-                default:
-                    return false;
-            }
-        });
-
+        panel.setClickable(true);
+        panel.setOnClickListener(v -> { });
         int panelWidth = Math.min(dp(340), Math.max(1, Ui.screenWidth(context) - dp(32)));
         FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
                 panelWidth, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         panelParams.topMargin = dp(24);
         panelParams.bottomMargin = dp(24);
-        panel.setClickable(true);
-        content.addView(panel, panelParams);
+
+        FrameLayout frame = new FrameLayout(context);
+        frame.setMinimumHeight(Ui.screenHeight(context));
+        frame.addView(panel, panelParams);
 
         ScrollView scroll = new ScrollView(context);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
-        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setVerticalScrollBarEnabled(true);
         scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
-        scroll.addView(content, new ScrollView.LayoutParams(
+        scroll.addView(frame, new ScrollView.LayoutParams(
                 ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+        scroll.setOnClickListener(v -> dismiss());
+        root.addView(scroll, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
-        dialog.setContentView(scroll);
-        Window window = dialog.getWindow();
-        if (window != null) {
-            window.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
-            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            window.setGravity(Gravity.TOP | Gravity.START);
-            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND
-                    | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                    | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
-            window.setDimAmount(0.56f);
-            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-            // Draw the scroll view from the top of the display (under the
-            // status bar) instead of letting the decor inset it.
-            window.getDecorView().setFitsSystemWindows(false);
-            if (Build.VERSION.SDK_INT >= 30) {
-                window.setDecorFitsSystemWindows(false);
-            } else {
-                window.getDecorView().setSystemUiVisibility(
-                        View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
-            }
-            window.setLayout(Ui.screenWidth(context), Ui.screenHeight(context));
-        }
+        lp.type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+        lp.format = PixelFormat.TRANSLUCENT;
+        lp.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED;
+        lp.width = Ui.screenWidth(context);
+        lp.height = Ui.screenHeight(context);
+        lp.x = 0;
+        lp.y = 0;
+        lp.gravity = Gravity.TOP | Gravity.START;
+        lp.setTitle("FloatingKeyboardSettings");
     }
 
     private View row(int iconRes, String title, String subtitle, Runnable onClick) {
@@ -445,17 +397,14 @@ public final class HudSettingsDialog {
     }
 
     public void show() {
-        dialog.show();
-        Window window = dialog.getWindow();
-        if (window != null) {
-            // Use explicit display-sized bounds so the shell fills the
-            // overlay's available display area (the system still reserves the
-            // navigation bar).
-            window.setLayout(Ui.screenWidth(context), Ui.screenHeight(context));
-            // Dialog.show() may re-apply decor insets; make sure the full-screen
-            // shell still reaches the screen edges.
-            window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                    | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+        if (shown) return;
+        try {
+            windowManager.addView(root, lp);
+            shown = true;
+        } catch (Exception exception) {
+            shown = false;
+            Toast.makeText(context, "无法显示设置菜单", Toast.LENGTH_SHORT).show();
+            if (onDismiss != null) onDismiss.run();
         }
     }
 
@@ -464,11 +413,18 @@ public final class HudSettingsDialog {
     }
 
     public boolean isShowing() {
-        return dialog.isShowing();
+        return shown;
     }
 
     public void dismiss() {
-        dialog.dismiss();
+        if (!shown) return;
+        shown = false;
+        try {
+            windowManager.removeViewImmediate(root);
+        } catch (Exception ignored) {
+            // Already detached by the system.
+        }
+        if (onDismiss != null) onDismiss.run();
     }
 
     private int dp(int value) {
