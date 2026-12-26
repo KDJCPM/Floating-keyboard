@@ -8,6 +8,7 @@ import android.graphics.PixelFormat;
 import android.graphics.drawable.ColorDrawable;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -66,6 +67,18 @@ public final class HudSettingsDialog {
         // least one screen tall, and a clickable card centred inside it.
         root.setBackgroundColor(0x8F000000);
         root.setOnClickListener(v -> dismiss());
+        // The overlay takes focus so Back still closes the menu and accessibility
+        // tooling can inspect the panel. The scroll/outside-tap logic below is
+        // the same full-screen overlay + ScrollView shell as Anland's OverlayPanel.
+        root.setFocusable(true);
+        root.setFocusableInTouchMode(true);
+        root.setOnKeyListener((v, keyCode, event) -> {
+            if (keyCode == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP) {
+                dismiss();
+                return true;
+            }
+            return false;
+        });
         LinearLayout panel = new LinearLayout(context);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(18), dp(18), dp(18), dp(16));
@@ -250,8 +263,7 @@ public final class HudSettingsDialog {
 
         lp.type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
         lp.format = PixelFormat.TRANSLUCENT;
-        lp.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        lp.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                 | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                 | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED;
         lp.width = Ui.screenWidth(context);
@@ -401,6 +413,7 @@ public final class HudSettingsDialog {
         try {
             windowManager.addView(root, lp);
             shown = true;
+            root.requestFocus();
         } catch (Exception exception) {
             shown = false;
             Toast.makeText(context, "无法显示设置菜单", Toast.LENGTH_SHORT).show();
